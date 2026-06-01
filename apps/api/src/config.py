@@ -22,15 +22,12 @@ class Settings(BaseSettings):
 
     # ── Security ─────────────────────────────────────────────────────
     SECRET_KEY: str = "dev-secret-change-in-production"
-    # RS256 PEM keys — generate with:
-    #   openssl genrsa -out private.pem 4096
-    #   openssl rsa -in private.pem -pubout -out public.pem
     JWT_PRIVATE_KEY: str = ""
     JWT_PUBLIC_KEY: str = ""
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
-    # ── Email (Mailhog in dev, real SMTP in prod) ─────────────────────
+    # ── Email ────────────────────────────────────────────────────────
     MAIL_HOST: str = "localhost"
     MAIL_PORT: int = 1025
     MAIL_FROM: str = "noreply@orka.local"
@@ -47,8 +44,26 @@ class Settings(BaseSettings):
     LINKEDIN_CLIENT_ID: str = ""
     LINKEDIN_CLIENT_SECRET: str = ""
 
-    # ── GCP (Phase 3+) ────────────────────────────────────────────────
+    # ── AI gateway (Phase 3) ──────────────────────────────────────────
+    # Key lives in Secret Manager in prod — never in client code or NEXT_PUBLIC_
+    ANTHROPIC_API_KEY: str = ""
+    AI_PROVIDER: str = "anthropic"          # abstraction layer default
+    AI_MODEL: str = "claude-sonnet-4-6"     # model within the provider
+    AI_RATE_LIMIT_PER_ORG_PER_MIN: int = 20
+
+    # ── Platform integrations (Phase 3) ──────────────────────────────
+    GA4_MEASUREMENT_ID: str = ""
+    GA4_API_SECRET: str = ""
+    META_APP_ID: str = ""
+    META_APP_SECRET: str = ""
+    LINKEDIN_ADS_CLIENT_ID: str = ""
+    LINKEDIN_ADS_CLIENT_SECRET: str = ""
+    TIKTOK_APP_ID: str = ""
+    TIKTOK_APP_SECRET: str = ""
+
+    # ── GCP ───────────────────────────────────────────────────────────
     GCP_PROJECT_ID: str = ""
+    GCS_BUCKET_NAME: str = ""
 
     @field_validator("DATABASE_URL")
     @classmethod

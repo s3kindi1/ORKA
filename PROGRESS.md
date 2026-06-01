@@ -95,6 +95,42 @@
 | 1 | Redis pub/sub for SSE at scale | In-process asyncio.Queue dict | Phase 2 single-instance dev; Redis pub/sub in Phase 4 |
 | 2 | SSE via sse-starlette | Raw StreamingResponse with keepalive | sse-starlette dep added but direct implementation is simpler |
 
-## Phase 3 — Intelligence & Integrations  ⬜ PENDING
+## Phase 3 — Intelligence & Integrations  🔄 IN PROGRESS → AWAITING GATE
+
+### Scope checklist
+- [x] New dep: `anthropic>=0.40.0` added to `pyproject.toml`
+- [x] `config.py` — `ANTHROPIC_API_KEY`, `AI_PROVIDER`, `AI_MODEL`, `AI_RATE_LIMIT_PER_ORG_PER_MIN`, platform integration secrets
+- [x] `src/services/ai_gateway.py` — provider-abstraction layer (Anthropic default), rate limiting via Redis, PII sanitiser, graceful fallback, per-org 20 req/min
+- [x] `src/schemas/ai.py` — `AIResponse`, `AIRecommendationsRequest`
+- [x] `src/api/v1/ai.py` — `POST /ai/campaigns/{id}/summary`, `POST /ai/recommendations`
+- [x] `src/models/influencer.py` — `Influencer`, `InfluencerCampaignAssignment` with enums
+- [x] `src/schemas/influencer.py` — create/response/assignment schemas
+- [x] `src/services/influencer.py` — search (trigram + GIN), create, approve, blocklist, assign, auto-tier
+- [x] `src/api/v1/influencers.py` — full CRUD + approve/blocklist routes
+- [x] `src/worker/tasks/influencer.py` — `score_fake_followers` Celery task
+- [x] `src/models/integration.py` — `Integration`, `IntegrationSyncLog` with enums
+- [x] `src/schemas/integration.py` — connect/response/sync-log schemas
+- [x] `src/services/integration.py` — connect, disconnect, trigger_sync (202 + job), list, get_sync_log
+- [x] `src/api/v1/integrations.py` — connect, sync, disconnect, list, sync-log routes
+- [x] `src/worker/tasks/integrations.py` — `run_integration_sync` Celery task (GA4 + Meta stubs)
+- [x] `src/models/social.py` — `ListeningTopic`, `SocialMention`, `CompetitorProfile`
+- [x] `src/services/social.py` — create/list topics, sentiment summary + SOV + crisis detection, ingest_mention, competitor CRUD
+- [x] `src/api/v1/social.py` — topics CRUD, sentiment summary, competitors CRUD
+- [x] `src/worker/tasks/social.py` — `check_crisis_threshold` Celery task → broadcast notification
+- [x] Migrations 0013 (influencers + GIN/trigram indexes + RLS), 0014 (integrations + RLS), 0015 (social tables + RLS)
+- [x] `src/main.py` — Phase 3 routers registered
+- [x] Tests — unit: ai_gateway (sanitise, rate-limit, labelling), influencer (auto-tier, blocklist guard)
+- [x] Tests — integration: ai endpoints (RBAC, label, rate-limit), influencers (RBAC, blocklist, cross-org), integrations (RBAC, 202 sync), social (RBAC, crisis flag)
+- [x] `qa/phase-3.md` manual QA checklist
+
+### Deviations
+| # | Spec | Actual | Reason |
+|---|------|--------|--------|
+| 1 | Live 3rd-party social listening API | Crisis/sentiment from seeded `social_mentions` rows; real API connectors are Phase 4 | Phase 3 wires the data model + crisis logic; live feed requires production credentials |
+| 2 | GA4 + Meta actual API call | Mock returns (42/18 records) in Celery sync task | Provider OAuth flows need prod credentials; stubs ensure the 202+poll pattern is fully tested |
+| 3 | Influencer fake-follower from 3rd-party API | Mock score (random 2–35%) stored as aggregate only | No live API key in dev; privacy requirement (store aggregate only) met |
+
+### Commits in this phase
+<!-- agent fills in after commit -->
 
 ## Phase 4 — Reporting, Hardening & Launch  ⬜ PENDING

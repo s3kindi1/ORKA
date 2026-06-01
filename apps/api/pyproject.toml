@@ -39,6 +39,9 @@ dependencies = [
     "jsonschema>=4.23.0,<5",
     # Server-Sent Events
     "sse-starlette>=2.1.0,<3",
+    # AI gateway
+    "anthropic>=0.40.0,<1",             # Claude provider (default)
+    "tiktoken>=0.8.0,<1",               # token counting for prompt safety
     # Logging
     "structlog>=24.4.0,<25",
 ]
