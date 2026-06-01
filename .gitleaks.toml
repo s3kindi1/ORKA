@@ -1,0 +1,14 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist for known safe patterns"
+paths = [
+    ".env.example",       # contains REPLACE_ME placeholders only
+    "qa/",                # QA docs may reference example patterns
+]
+
+# Allow the dummy secret used in smoke tests (CI inserts/removes it inline)
+regexes = [
+    "REPLACE_ME_",
+]

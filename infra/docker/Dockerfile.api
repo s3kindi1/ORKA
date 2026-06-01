@@ -1,0 +1,88 @@
+# ============================================================
+# ORKA API — Multi-stage Dockerfile
+# Build context: repo root
+#
+# TODO before production: pin base image SHA256 digests, e.g.:
+#   FROM python:3.12-slim@sha256:<digest> AS builder
+# Rotating digests quarterly is required per CLAUDE.md §5.
+# ============================================================
+
+# ── Stage 1: builder — installs all dependencies ─────────────────────
+FROM python:3.12-slim AS builder
+
+WORKDIR /build
+
+# Install build deps
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        gcc \
+        libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy dependency manifest first (layer-cache friendly)
+COPY apps/api/pyproject.toml .
+
+# Install runtime + dev deps so the image can run tests
+RUN pip install --upgrade pip --no-cache-dir \
+    && pip install --no-cache-dir ".[dev]" \
+    && pip install --no-cache-dir "."
+
+# ── Stage 2: dev — hot-reload, tests, migrations ─────────────────────
+FROM python:3.12-slim AS dev
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        curl \
+        libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN useradd -m -u 1000 -s /bin/bash appuser
+
+WORKDIR /app
+
+# Copy installed packages from builder
+COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+COPY --from=builder /usr/local/bin /usr/local/bin
+
+# Copy source (overridden by volume mount in docker-compose)
+COPY apps/api/src ./src
+COPY migrations ./migrations
+
+RUN chown -R appuser:appuser /app
+USER appuser
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"
+
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+# ── Stage 3: runtime — slim production image ─────────────────────────
+FROM python:3.12-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        curl \
+        libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd -m -u 1000 -s /bin/bash appuser
+
+WORKDIR /app
+
+# Install only runtime deps (no dev tools)
+COPY apps/api/pyproject.toml .
+RUN pip install --upgrade pip --no-cache-dir \
+    && pip install --no-cache-dir "."
+
+COPY apps/api/src ./src
+COPY migrations ./migrations
+
+RUN chown -R appuser:appuser /app
+USER appuser
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"
+
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]

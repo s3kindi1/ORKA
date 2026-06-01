@@ -1,0 +1,51 @@
+# ---- Secrets & local config ----
+.env
+.env.*
+!.env.example
+
+# ---- Backups (never commit pg_dumps) ----
+/backups/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.pyo
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+*.egg
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+.coverage
+coverage.xml
+
+# ---- Node / Next.js ----
+node_modules/
+.next/
+.nuxt/
+out/
+dist/
+.turbo/
+*.tsbuildinfo
+
+# ---- Docker ----
+*.tar
+
+# ---- IDE / OS ----
+.DS_Store
+.idea/
+.vscode/settings.json
+*.swp
+*.swo
+Thumbs.db
+
+# ---- Terraform ----
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.backup
+infra/terraform/*.tfvars
