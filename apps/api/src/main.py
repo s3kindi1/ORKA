@@ -6,8 +6,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from src.api.v1.auth import router as auth_router
+from src.api.v1.budgets import router as budget_router
+from src.api.v1.campaigns import router as campaign_router
 from src.api.v1.health import router as health_router
+from src.api.v1.notifications import router as notification_router
 from src.api.v1.organizations import router as org_router
+from src.api.v1.settings import router as settings_router
 from src.api.v1.users import router as user_router
 from src.config import settings
 from src.core.exceptions import AppError, app_error_handler, http_exception_handler
@@ -62,3 +66,7 @@ app.include_router(health_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(user_router, prefix="/api/v1")
 app.include_router(org_router, prefix="/api/v1")
+app.include_router(settings_router, prefix="/api/v1")
+app.include_router(campaign_router, prefix="/api/v1")
+app.include_router(budget_router, prefix="/api/v1")
+app.include_router(notification_router, prefix="/api/v1")

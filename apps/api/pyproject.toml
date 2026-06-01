@@ -35,6 +35,10 @@ dependencies = [
     "celery[redis]>=5.4.0,<6",
     # Rate limiting
     "slowapi>=0.1.9,<0.2",
+    # Settings validation
+    "jsonschema>=4.23.0,<5",
+    # Server-Sent Events
+    "sse-starlette>=2.1.0,<3",
     # Logging
     "structlog>=24.4.0,<25",
 ]

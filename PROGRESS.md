@@ -73,7 +73,27 @@
 ### Commits in this phase
 <!-- agent fills in after commit -->
 
-## Phase 2 — Core Platform  ⬜ PENDING
+## Phase 2 — Core Platform  🔄 IN PROGRESS → AWAITING GATE
+
+### Scope checklist
+- [x] New deps: `jsonschema`, `sse-starlette`
+- [x] SQLAlchemy models: Campaign, Budget/CostCenter/VendorCost, Notification/NotificationPreferences
+- [x] Alembic migrations 0010–0012 (campaigns, budgets, notifications + RLS on all new tables)
+- [x] Settings service (JSON Schema validated org settings + audit)
+- [x] Campaign service (create, update, approval state machine, RBAC transitions, notifications on approve)
+- [x] Budget service (create, allocate with SELECT FOR UPDATE, approve, vendor costs, DB CHECK constraint)
+- [x] Notification service (create, fan-out, SSE queue registry, broadcast, list, mark-read, preferences)
+- [x] Celery task: `notifications.budget_alert` fires when budget crosses 80% threshold
+- [x] Routes: /settings, /campaigns, /budgets, /notifications (+ /stream SSE)
+- [x] Updated main.py with all Phase 2 routers
+- [x] Tests: campaign state machine, budget properties, RBAC matrix for all new endpoints
+- [x] `qa/phase-2.md` manual QA checklist
+
+### Deviations
+| # | Spec | Actual | Reason |
+|---|---|---|---|
+| 1 | Redis pub/sub for SSE at scale | In-process asyncio.Queue dict | Phase 2 single-instance dev; Redis pub/sub in Phase 4 |
+| 2 | SSE via sse-starlette | Raw StreamingResponse with keepalive | sse-starlette dep added but direct implementation is simpler |
 
 ## Phase 3 — Intelligence & Integrations  ⬜ PENDING
 
