@@ -1,12 +1,16 @@
 """FastAPI application entry point."""
 
 import structlog
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from src.api.v1.auth import router as auth_router
 from src.api.v1.health import router as health_router
+from src.api.v1.organizations import router as org_router
+from src.api.v1.users import router as user_router
 from src.config import settings
+from src.core.exceptions import AppError, app_error_handler, http_exception_handler
 from src.middleware.logging import RequestLoggingMiddleware
 
 structlog.configure(
@@ -29,6 +33,7 @@ app = FastAPI(
     openapi_url="/api/openapi.json" if not settings.is_production else None,
 )
 
+# ── Middleware ────────────────────────────────────────────────────────
 app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(
     CORSMiddleware,
@@ -38,15 +43,22 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(health_router, prefix="/api/v1")
+# ── Exception handlers ────────────────────────────────────────────────
+app.add_exception_handler(AppError, app_error_handler)  # type: ignore[arg-type]
+app.add_exception_handler(HTTPException, http_exception_handler)  # type: ignore[arg-type]
 
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
-    """Return a sanitised error envelope — never leaks stack traces to clients."""
-    log = structlog.get_logger()
-    log.exception("unhandled_exception", exc_type=type(exc).__name__)
+    structlog.get_logger().exception("unhandled_exception", exc_type=type(exc).__name__)
     return JSONResponse(
         status_code=500,
-        content={"error": {"code": "internal_error", "message": "An unexpected error occurred."}},
+        content={"error": {"code": "internal_error", "message": "An unexpected error occurred.", "details": {}}},
     )
+
+
+# ── Routers ───────────────────────────────────────────────────────────
+app.include_router(health_router, prefix="/api/v1")
+app.include_router(auth_router, prefix="/api/v1")
+app.include_router(user_router, prefix="/api/v1")
+app.include_router(org_router, prefix="/api/v1")

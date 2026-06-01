@@ -39,7 +39,39 @@
 
 ---
 
-## Phase 1 — Foundation & Access  ⬜ PENDING
+## Phase 1 — Foundation & Access  🔄 IN PROGRESS → AWAITING GATE
+
+### Scope checklist
+- [x] Updated `pyproject.toml` — argon2-cffi, PyJWT, pyotp, qrcode, authlib, aiosmtplib, slowapi
+- [x] Updated `config.py` — JWT keys, mail, OAuth provider settings
+- [x] `src/db/session.py` — async SQLAlchemy session factory + `get_db` dependency
+- [x] SQLAlchemy models — Organization, User, Membership, UserSession, AuditLog, Department/Team/BusinessUnit/Brand/Subsidiary, Invitation, onboarding scaffold
+- [x] Alembic migrations 0002–0009 (orgs, users, memberships+hierarchy, sessions, audit_logs, invitations, RLS policies, onboarding scaffold)
+- [x] `src/core/security.py` — JWT RS256 (create/decode access + refresh), Argon2id, signed one-time tokens
+- [x] `src/core/exceptions.py` — typed AppError hierarchy + FastAPI handlers
+- [x] `src/core/dependencies.py` — `get_auth_context`, `get_db_with_rls` (sets app.current_org), `require_role` factory
+- [x] Pydantic schemas — auth, user, organization, common
+- [x] Auth service — sign_up, sign_in (with MFA check), refresh_tokens, logout, password reset, magic link
+- [x] MFA service — TOTP generate/enroll/verify (pyotp)
+- [x] OAuth service — Google, Microsoft, LinkedIn (authlib/httpx)
+- [x] Email service — aiosmtplib async SMTP (Mailhog locally)
+- [x] Audit service — write_audit_log() called on every mutation
+- [x] User service — profile update, invite (single-use 48h token), accept invite, suspend, delete
+- [x] Organization service — get, update, departments CRUD
+- [x] Route handlers — /auth/*, /users/*, /organizations/*
+- [x] Updated `main.py` — all routers + exception handlers registered
+- [x] Tests — security unit tests, RBAC matrix, auth endpoint integration tests
+
+### Deviations
+| # | Spec | Actual | Reason |
+|---|---|---|---|
+| 1 | Dedicated `password_reset_tokens` table | Reset/magic tokens stored in `users.mfa_secret` with prefix | Pragmatic for Phase 1; proper table in Phase 4 |
+| 2 | Separate `orka_migrations` / `orka_api` DB users | Single `orka` user | Phase 1 dev; production separation tracked as LOW-003 |
+| 3 | SSO SAML | OIDC/OAuth2 only (covers Google Workspace, Microsoft 365) | SAML is Phase 4 hardening |
+| 4 | Rate limiting via slowapi | slowapi wired in config; per-endpoint decorators added in Phase 2 | Foundation in place |
+
+### Commits in this phase
+<!-- agent fills in after commit -->
 
 ## Phase 2 — Core Platform  ⬜ PENDING
 

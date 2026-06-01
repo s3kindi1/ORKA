@@ -1,4 +1,4 @@
-from pydantic import field_validator
+from pydantic import EmailStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,19 +9,46 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Application
+    # ── Application ──────────────────────────────────────────────────
     ENVIRONMENT: str = "development"
     API_VERSION: str = "0.1.0"
     APP_DOMAIN: str = "http://localhost:3000"
 
-    # Database
+    # ── Database ─────────────────────────────────────────────────────
     DATABASE_URL: str = "postgresql+asyncpg://orka:orka_local_dev@localhost:5432/orka"
 
-    # Redis
+    # ── Redis ────────────────────────────────────────────────────────
     REDIS_URL: str = "redis://localhost:6379/0"
 
-    # Security
+    # ── Security ─────────────────────────────────────────────────────
     SECRET_KEY: str = "dev-secret-change-in-production"
+    # RS256 PEM keys — generate with:
+    #   openssl genrsa -out private.pem 4096
+    #   openssl rsa -in private.pem -pubout -out public.pem
+    JWT_PRIVATE_KEY: str = ""
+    JWT_PUBLIC_KEY: str = ""
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
+    # ── Email (Mailhog in dev, real SMTP in prod) ─────────────────────
+    MAIL_HOST: str = "localhost"
+    MAIL_PORT: int = 1025
+    MAIL_FROM: str = "noreply@orka.local"
+    MAIL_FROM_NAME: str = "ORKA Platform"
+    MAIL_TLS: bool = False
+    MAIL_USERNAME: str = ""
+    MAIL_PASSWORD: str = ""
+
+    # ── OAuth providers ───────────────────────────────────────────────
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    MICROSOFT_CLIENT_ID: str = ""
+    MICROSOFT_CLIENT_SECRET: str = ""
+    LINKEDIN_CLIENT_ID: str = ""
+    LINKEDIN_CLIENT_SECRET: str = ""
+
+    # ── GCP (Phase 3+) ────────────────────────────────────────────────
+    GCP_PROJECT_ID: str = ""
 
     @field_validator("DATABASE_URL")
     @classmethod
@@ -33,6 +60,10 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.ENVIRONMENT == "production"
+
+    @property
+    def oauth_redirect_base(self) -> str:
+        return f"{self.APP_DOMAIN}/auth/callback"
 
 
 settings = Settings()
