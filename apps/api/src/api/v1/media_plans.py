@@ -12,6 +12,7 @@ from src.schemas.media_plan import (
     MediaChannelResponse,
     MediaFlightCreateRequest,
     MediaFlightResponse,
+    MediaPlanCalendarResponse,
     MediaPlanCreateRequest,
     MediaPlanResponse,
 )
@@ -48,6 +49,12 @@ async def get_plan(plan_id: UUID, ctx: AuthCtx, db: DB) -> MediaPlanResponse:
     return MediaPlanResponse.model_validate(await mp_svc.get_plan(db=db, plan_id=plan_id))
 
 
+@router.get("/{plan_id}/calendar", response_model=MediaPlanCalendarResponse)
+async def get_plan_calendar(plan_id: UUID, ctx: AuthCtx, db: DB) -> MediaPlanCalendarResponse:
+    """Return the plan with its full channel/flight tree for the Gantt calendar."""
+    return MediaPlanCalendarResponse.model_validate(await mp_svc.get_plan(db=db, plan_id=plan_id))
+
+
 @router.post("/{plan_id}/approve", response_model=MediaPlanResponse,
              dependencies=[Depends(require_role(UserRole.manager))])
 async def approve_plan(plan_id: UUID, ctx: AuthCtx, db: DB) -> MediaPlanResponse:
@@ -73,7 +80,17 @@ async def add_channel(
         channel=body.channel, allocated_budget=body.allocated_budget,
         objective_kpis=body.objective_kpis, notes=body.notes,
     )
-    return MediaChannelResponse.model_validate(ch)
+    # A freshly-created channel has no flights yet; build the response
+    # explicitly so Pydantic doesn't lazy-load the (unloaded) relationship.
+    return MediaChannelResponse(
+        id=ch.id,
+        plan_id=ch.plan_id,
+        channel=ch.channel,
+        allocated_budget=ch.allocated_budget,
+        objective_kpis=ch.objective_kpis,
+        notes=ch.notes,
+        flights=[],
+    )
 
 
 @router.post("/{plan_id}/channels/{channel_id}/flights",

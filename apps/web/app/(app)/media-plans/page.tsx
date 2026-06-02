@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { Calendar, Plus, ChevronDown, ChevronRight, Search } from "lucide-react";
 import { listMediaPlans, listCampaigns, createMediaPlan, approveMediaPlan, addChannel, type MediaPlan, type MediaChannel } from "@/lib/api";
 
@@ -102,8 +103,11 @@ function PlanRow({ plan }:{plan:MediaPlan}) {
             <div className="mt-1 flex gap-4 text-xs text-gray-400"><span>{fmt(plan.total_budget,plan.currency)}</span><span>{plan.start_date} → {plan.end_date}</span></div>
           </div>
           <div className="flex items-center gap-2" onClick={(e)=>e.stopPropagation()}>
+            <Link href={`/media-plans/${plan.id}`} className="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-600 hover:bg-violet-100 transition-colors">
+              <Calendar size={11}/> Calendar
+            </Link>
             {plan.status==="draft"&&<>
-              <button onClick={()=>setAddCh(true)} className="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-600 hover:bg-violet-100 transition-colors">+ Channel</button>
+              <button onClick={()=>setAddCh(true)} className="rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors">+ Channel</button>
               <button disabled={approve.isPending} onClick={()=>approve.mutate()} className="rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition-colors">Approve</button>
             </>}
           </div>

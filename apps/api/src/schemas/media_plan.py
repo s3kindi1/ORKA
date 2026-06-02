@@ -77,3 +77,9 @@ class MediaPlanResponse(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class MediaPlanCalendarResponse(MediaPlanResponse):
+    """Plan plus its full channel/flight tree — drives the Gantt calendar (§M5)."""
+
+    channels: list[MediaChannelResponse] = []

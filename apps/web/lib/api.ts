@@ -568,8 +568,25 @@ export interface MediaFlight {
   status: string;
 }
 
+// Plan + full channel/flight tree for the Gantt calendar.
+export interface MediaPlanCalendar extends MediaPlan {
+  channels: MediaChannel[];
+}
+
 export async function listMediaPlans(): Promise<MediaPlan[]> {
   return apiFetch<MediaPlan[]>("/media-plans");
+}
+
+export async function getMediaPlan(id: string): Promise<MediaPlan> {
+  return apiFetch<MediaPlan>(`/media-plans/${id}`);
+}
+
+export async function getMediaPlanCalendar(id: string): Promise<MediaPlanCalendar> {
+  return apiFetch<MediaPlanCalendar>(`/media-plans/${id}/calendar`);
+}
+
+export async function duplicateMediaPlan(id: string): Promise<MediaPlan> {
+  return apiFetch<MediaPlan>(`/media-plans/${id}/duplicate`, { method: "POST" });
 }
 
 export async function createMediaPlan(body: {
