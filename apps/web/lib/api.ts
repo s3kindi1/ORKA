@@ -322,3 +322,109 @@ export async function createReport(body: {
 export async function getReport(id: string): Promise<ReportJob> {
   return apiFetch<ReportJob>(`/reports/${id}`);
 }
+
+// ── Media Plans ───────────────────────────────────────────────────────
+
+export interface MediaPlan {
+  id: string;
+  org_id: string;
+  campaign_id: string | null;
+  title: string;
+  objective: string;
+  total_budget: string;
+  currency: string;
+  start_date: string;
+  end_date: string;
+  status: "draft" | "approved" | "live" | "completed";
+  approved_by: string | null;
+  approved_at: string | null;
+  created_at: string;
+}
+
+export interface MediaChannel {
+  id: string;
+  plan_id: string;
+  channel: string;
+  allocated_budget: string;
+  objective_kpis: Record<string, unknown> | null;
+  notes: string | null;
+  flights: MediaFlight[];
+}
+
+export interface MediaFlight {
+  id: string;
+  channel_id: string;
+  title: string;
+  placement_type: string | null;
+  start_date: string;
+  end_date: string;
+  budget: string;
+  actual_spend: string;
+  status: string;
+}
+
+export async function listMediaPlans(): Promise<MediaPlan[]> {
+  return apiFetch<MediaPlan[]>("/media-plans");
+}
+
+export async function createMediaPlan(body: {
+  title: string;
+  objective: string;
+  total_budget: string;
+  start_date: string;
+  end_date: string;
+  currency?: string;
+  campaign_id?: string;
+}): Promise<MediaPlan> {
+  return apiFetch<MediaPlan>("/media-plans", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function approveMediaPlan(id: string): Promise<MediaPlan> {
+  return apiFetch<MediaPlan>(`/media-plans/${id}/approve`, { method: "POST" });
+}
+
+export async function addChannel(
+  planId: string,
+  body: { channel: string; allocated_budget: string; notes?: string },
+): Promise<MediaChannel> {
+  return apiFetch<MediaChannel>(`/media-plans/${planId}/channels`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function addFlight(
+  planId: string,
+  channelId: string,
+  body: { title: string; start_date: string; end_date: string; budget: string; placement_type?: string },
+): Promise<MediaFlight> {
+  return apiFetch<MediaFlight>(
+    `/media-plans/${planId}/channels/${channelId}/flights`,
+    { method: "POST", body: JSON.stringify(body) },
+  );
+}
+
+// ── Settings ──────────────────────────────────────────────────────────
+
+export interface OrgSettings {
+  theme: string | null;
+  language: string | null;
+  timezone: string | null;
+  notifications_enabled: boolean;
+  email_notifications_enabled: boolean;
+  branding: { logo_url?: string; primary_color?: string; secondary_color?: string } | null;
+}
+
+export async function getSettings(): Promise<OrgSettings> {
+  return apiFetch<OrgSettings>("/settings");
+}
+
+export async function updateSettings(patch: Partial<OrgSettings>): Promise<OrgSettings> {
+  return apiFetch<OrgSettings>("/settings", {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+}
