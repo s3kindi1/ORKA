@@ -232,6 +232,20 @@ export async function createCampaign(body: {
   });
 }
 
+export async function getCampaign(id: string): Promise<Campaign> {
+  return apiFetch<Campaign>(`/campaigns/${id}`);
+}
+
+export async function updateCampaign(
+  id: string,
+  body: { name?: string; objective?: string; start_date?: string; end_date?: string; budget_total?: string },
+): Promise<Campaign> {
+  return apiFetch<Campaign>(`/campaigns/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
 export async function transitionCampaign(
   id: string,
   status: Campaign["status"],
@@ -240,6 +254,14 @@ export async function transitionCampaign(
     method: "POST",
     body: JSON.stringify({ status }),
   });
+}
+
+export async function getAISummary(campaignId: string): Promise<{ content: string; confidence: number; is_ai_generated: boolean }> {
+  return apiFetch(`/ai/campaigns/${campaignId}/summary`, { method: "POST" });
+}
+
+export async function getAIRecommendations(context: Record<string, unknown>): Promise<{ content: string; confidence: number; is_ai_generated: boolean }> {
+  return apiFetch(`/ai/recommendations`, { method: "POST", body: JSON.stringify({ context }) });
 }
 
 // ── Budgets ───────────────────────────────────────────────────────────

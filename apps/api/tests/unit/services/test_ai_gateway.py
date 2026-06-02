@@ -77,15 +77,13 @@ class TestRateLimitCheck:
         mock_redis.pipeline = MagicMock(return_value=mock_pipe)
         mock_redis.aclose = AsyncMock()
 
-        with patch("src.services.ai_gateway.aioredis") as mock_aioredis:
-            mock_aioredis.from_url = MagicMock(return_value=mock_redis)
+        with patch("src.services.ai_gateway.aioredis.from_url", return_value=mock_redis):
             with pytest.raises(RateLimitError):
                 from src.services.ai_gateway import check_rate_limit
                 await check_rate_limit(org_id)
 
     @pytest.mark.asyncio
     async def test_rate_limit_passes_within_threshold(self):
-        from src.services import ai_gateway
         org_id = uuid4()
 
         mock_redis = AsyncMock()
@@ -94,7 +92,6 @@ class TestRateLimitCheck:
         mock_redis.pipeline = MagicMock(return_value=mock_pipe)
         mock_redis.aclose = AsyncMock()
 
-        with patch("src.services.ai_gateway.aioredis") as mock_aioredis:
-            mock_aioredis.from_url = MagicMock(return_value=mock_redis)
+        with patch("src.services.ai_gateway.aioredis.from_url", return_value=mock_redis):
             from src.services.ai_gateway import check_rate_limit
             await check_rate_limit(org_id)  # should not raise
