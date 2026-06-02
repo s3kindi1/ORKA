@@ -1,0 +1,288 @@
+/**
+ * Client-side API layer. Reads the access token from localStorage and
+ * forwards it as a Bearer header. Never imports server-only modules.
+ */
+
+const BASE =
+  (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_URL) ||
+  "http://localhost:8000";
+
+// ── Token helpers ─────────────────────────────────────────────────────
+
+export const TOKEN_KEY = "orka_access_token";
+
+export function getToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(token: string): void {
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearToken(): void {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+// ── Core fetch wrapper ────────────────────────────────────────────────
+
+interface ApiError {
+  code: string;
+  message: string;
+  details: Record<string, unknown>;
+}
+
+export class OrkaError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const token = getToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.headers as Record<string, string>),
+  };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${BASE}/api/v1${path}`, { ...options, headers });
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const err = body?.error as ApiError | undefined;
+    throw new OrkaError(
+      res.status,
+      err?.code ?? "unknown",
+      err?.message ?? `Request failed (${res.status})`,
+    );
+  }
+
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+// ── Auth ──────────────────────────────────────────────────────────────
+
+export interface AuthTokens {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+}
+
+export async function signUp(body: {
+  email: string;
+  password: string;
+  full_name: string;
+  org_name: string;
+}): Promise<AuthTokens> {
+  return apiFetch<AuthTokens>("/auth/signup", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function signIn(body: {
+  email: string;
+  password: string;
+}): Promise<AuthTokens> {
+  return apiFetch<AuthTokens>("/auth/signin", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function signOut(): Promise<void> {
+  await apiFetch("/auth/logout", { method: "POST" }).catch(() => {});
+  clearToken();
+}
+
+// ── Users ─────────────────────────────────────────────────────────────
+
+export interface User {
+  id: string;
+  email: string;
+  full_name: string | null;
+  avatar_url: string | null;
+  job_title: string | null;
+  mfa_enabled: boolean;
+  status: string;
+  created_at: string;
+}
+
+export async function getMe(): Promise<User> {
+  return apiFetch<User>("/users/me");
+}
+
+// ── Organisations ─────────────────────────────────────────────────────
+
+export interface Org {
+  id: string;
+  name: string;
+  slug: string;
+  plan: string;
+  settings: Record<string, unknown>;
+}
+
+export async function getMyOrg(): Promise<Org> {
+  return apiFetch<Org>("/organizations/me");
+}
+
+// ── Campaigns ─────────────────────────────────────────────────────────
+
+export interface Campaign {
+  id: string;
+  org_id: string;
+  name: string;
+  status: "draft" | "pending_approval" | "approved" | "live" | "completed";
+  objective: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  budget_total: string | null;
+  created_by: string;
+  approved_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function listCampaigns(): Promise<Campaign[]> {
+  return apiFetch<Campaign[]>("/campaigns");
+}
+
+export async function createCampaign(body: {
+  name: string;
+  objective?: string;
+  start_date?: string;
+  end_date?: string;
+  budget_total?: string;
+}): Promise<Campaign> {
+  return apiFetch<Campaign>("/campaigns", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function transitionCampaign(
+  id: string,
+  status: Campaign["status"],
+): Promise<Campaign> {
+  return apiFetch<Campaign>(`/campaigns/${id}/transition`, {
+    method: "POST",
+    body: JSON.stringify({ status }),
+  });
+}
+
+// ── Budgets ───────────────────────────────────────────────────────────
+
+export interface Budget {
+  id: string;
+  org_id: string;
+  campaign_id: string;
+  name: string;
+  total_amount: string;
+  allocated_amount: string;
+  actual_spend: string;
+  currency: string;
+  status: string;
+  created_at: string;
+}
+
+export async function listBudgets(campaignId?: string): Promise<Budget[]> {
+  const qs = campaignId ? `?campaign_id=${campaignId}` : "";
+  return apiFetch<Budget[]>(`/budgets${qs}`);
+}
+
+// ── Notifications ─────────────────────────────────────────────────────
+
+export interface Notification {
+  id: string;
+  type: string;
+  category: string;
+  title: string;
+  body: string;
+  action_url: string | null;
+  priority: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export async function listNotifications(): Promise<Notification[]> {
+  return apiFetch<Notification[]>("/notifications");
+}
+
+export async function getUnreadCount(): Promise<number> {
+  const data = await apiFetch<{ count: number }>("/notifications/unread-count");
+  return data.count;
+}
+
+export async function markRead(id: string): Promise<void> {
+  await apiFetch(`/notifications/${id}/read`, { method: "PATCH" });
+}
+
+export async function markAllRead(): Promise<void> {
+  await apiFetch("/notifications/read-all", { method: "POST" });
+}
+
+// ── Influencers ───────────────────────────────────────────────────────
+
+export interface Influencer {
+  id: string;
+  org_id: string;
+  handle: string;
+  platform: string;
+  full_name: string | null;
+  follower_count: number;
+  avg_engagement_rate: string;
+  fake_follower_score: string;
+  tier: string;
+  status: string;
+  niche_tags: string[];
+  created_at: string;
+}
+
+export async function listInfluencers(params?: {
+  q?: string;
+  platform?: string;
+  tier?: string;
+  limit?: number;
+}): Promise<Influencer[]> {
+  const qs = new URLSearchParams();
+  if (params?.q) qs.set("q", params.q);
+  if (params?.platform) qs.set("platform", params.platform);
+  if (params?.tier) qs.set("tier", params.tier);
+  if (params?.limit) qs.set("limit", String(params.limit));
+  return apiFetch<Influencer[]>(`/influencers?${qs}`);
+}
+
+// ── Reports ───────────────────────────────────────────────────────────
+
+export interface ReportJob {
+  id: string;
+  format: string;
+  status: "pending" | "running" | "completed" | "failed";
+  download_url: string | null;
+  error_detail: string | null;
+  created_at: string;
+}
+
+export async function createReport(body: {
+  format: "pdf" | "excel" | "pptx";
+  parameters: Record<string, unknown>;
+}): Promise<ReportJob> {
+  return apiFetch<ReportJob>("/reports", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getReport(id: string): Promise<ReportJob> {
+  return apiFetch<ReportJob>(`/reports/${id}`);
+}
