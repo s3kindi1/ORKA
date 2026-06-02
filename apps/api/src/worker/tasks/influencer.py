@@ -28,12 +28,13 @@ def score_fake_followers(self, influencer_id: str, org_id: str) -> None:
 
 
 async def _compute_and_store_score(influencer_id: str, org_id: str) -> None:
-    from src.db.session import AsyncSessionFactory
+    from src.worker.db import make_worker_session
     from src.models.influencer import Influencer
     from sqlalchemy import select
     from decimal import Decimal
 
-    async with AsyncSessionFactory() as db:
+    factory = make_worker_session()
+    async with factory() as db:
         result = await db.execute(select(Influencer).where(Influencer.id == UUID(influencer_id)))
         influencer = result.scalar_one_or_none()
         if not influencer:

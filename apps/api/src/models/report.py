@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import DateTime, Enum as SAEnum, ForeignKey, Text, func
+from sqlalchemy import DateTime as _DT, Enum as SAEnum, ForeignKey, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -29,7 +29,7 @@ class ReportJob(Base, UUIDPrimaryKey):
     __tablename__ = "report_jobs"
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True,
+        _DT(timezone=True), server_default=func.now(), nullable=False, index=True,
     )
 
     org_id: Mapped[UUID] = mapped_column(
@@ -51,5 +51,5 @@ class ReportJob(Base, UUIDPrimaryKey):
     # Signed GCS URL set on completion (10-min expiry)
     download_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     error_detail: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    completed_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
-    expires_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(_DT(timezone=True), nullable=True)
+    expires_at: Mapped[Optional[datetime]] = mapped_column(_DT(timezone=True), nullable=True)

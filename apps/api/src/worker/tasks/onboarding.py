@@ -28,13 +28,14 @@ def seed_demo_data_task(self, org_id: str, actor_id: str) -> None:
 
 
 async def _seed(org_id: str, actor_id: str) -> None:
-    from src.db.session import AsyncSessionFactory
+    from src.worker.db import make_worker_session
     from src.models.campaign import Campaign, CampaignStatus
     from sqlalchemy import select
     from decimal import Decimal
     from datetime import date, timedelta
 
-    async with AsyncSessionFactory() as db:
+    factory = make_worker_session()
+    async with factory() as db:
         # Idempotency: check if demo campaign already exists
         existing = await db.execute(
             select(Campaign).where(

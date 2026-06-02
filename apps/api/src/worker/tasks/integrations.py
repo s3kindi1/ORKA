@@ -26,11 +26,12 @@ def run_integration_sync(self, integration_id: str, log_id: str, org_id: str) ->
 
 
 async def _do_sync(integration_id: str, log_id: str, org_id: str) -> None:
-    from src.db.session import AsyncSessionFactory
+    from src.worker.db import make_worker_session
     from src.models.integration import Integration, IntegrationProvider, IntegrationSyncLog, SyncJobStatus
     from sqlalchemy import select
 
-    async with AsyncSessionFactory() as db:
+    factory = make_worker_session()
+    async with factory() as db:
         log_result = await db.execute(
             select(IntegrationSyncLog).where(IntegrationSyncLog.id == UUID(log_id))
         )
@@ -96,11 +97,12 @@ async def _sync_meta_ads(integration) -> int:
 
 
 async def _mark_failed(log_id: str, error: str) -> None:
-    from src.db.session import AsyncSessionFactory
+    from src.worker.db import make_worker_session
     from src.models.integration import IntegrationSyncLog, SyncJobStatus
     from sqlalchemy import select
 
-    async with AsyncSessionFactory() as db:
+    factory = make_worker_session()
+    async with factory() as db:
         result = await db.execute(select(IntegrationSyncLog).where(IntegrationSyncLog.id == UUID(log_id)))
         log = result.scalar_one_or_none()
         if log:

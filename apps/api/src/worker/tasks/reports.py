@@ -27,11 +27,12 @@ def generate_report(self, job_id: str, org_id: str) -> None:
 
 
 async def _run_report(job_id: str, org_id: str) -> None:
-    from src.db.session import AsyncSessionFactory
+    from src.worker.db import make_worker_session
     from src.models.report import ReportJob, ReportFormat, ReportJobStatus
     from sqlalchemy import select
 
-    async with AsyncSessionFactory() as db:
+    factory = make_worker_session()
+    async with factory() as db:
         result = await db.execute(select(ReportJob).where(ReportJob.id == UUID(job_id)))
         job = result.scalar_one_or_none()
         if not job:
@@ -120,11 +121,12 @@ async def _gen_pptx(job: "ReportJob") -> bytes:  # type: ignore[name-defined]
 
 
 async def _mark_failed(job_id: str, error: str) -> None:
-    from src.db.session import AsyncSessionFactory
+    from src.worker.db import make_worker_session
     from src.models.report import ReportJob, ReportJobStatus
     from sqlalchemy import select
 
-    async with AsyncSessionFactory() as db:
+    factory = make_worker_session()
+    async with factory() as db:
         result = await db.execute(select(ReportJob).where(ReportJob.id == UUID(job_id)))
         job = result.scalar_one_or_none()
         if job:

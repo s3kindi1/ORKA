@@ -16,12 +16,13 @@ def check_crisis_threshold(topic_id: str, org_id: str) -> None:
 
 
 async def _check_and_alert(topic_id: str, org_id: str) -> None:
-    from src.db.session import AsyncSessionFactory
+    from src.worker.db import make_worker_session
     from src.services.social import get_sentiment_summary
     from src.services.notification import create_notification
     from src.models.notification import NotificationCategory, NotificationPriority
 
-    async with AsyncSessionFactory() as db:
+    factory = make_worker_session()
+    async with factory() as db:
         summary = await get_sentiment_summary(
             db=db, org_id=UUID(org_id), topic_id=UUID(topic_id), days=1
         )

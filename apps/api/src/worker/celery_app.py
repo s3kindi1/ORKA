@@ -26,7 +26,14 @@ celery_app = Celery(
     "orka",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
-    include=[],
+    include=[
+        "src.worker.tasks.influencer",
+        "src.worker.tasks.integrations",
+        "src.worker.tasks.social",
+        "src.worker.tasks.reports",
+        "src.worker.tasks.onboarding",
+        "src.worker.tasks.notifications",
+    ],
 )
 
 celery_app.conf.update(

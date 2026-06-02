@@ -24,13 +24,14 @@ def trigger_budget_alert(self, budget_id: str, org_id: str, utilisation_pct: flo
 
 
 async def _send_budget_alert(budget_id: str, org_id: str, utilisation_pct: float) -> None:
-    from src.db.session import AsyncSessionFactory
+    from src.worker.db import make_worker_session
     from src.models.budget import Budget
     from src.models.notification import NotificationCategory, NotificationPriority
     from src.services.notification import create_notification
     from sqlalchemy import select
 
-    async with AsyncSessionFactory() as db:
+    factory = make_worker_session()
+    async with factory() as db:
         result = await db.execute(select(Budget).where(Budget.id == UUID(budget_id)))
         budget = result.scalar_one_or_none()
         if not budget:
