@@ -133,4 +133,40 @@
 ### Commits in this phase
 <!-- agent fills in after commit -->
 
-## Phase 4 — Reporting, Hardening & Launch  ⬜ PENDING
+## Phase 4 — Reporting, Hardening & Launch  🔄 IN PROGRESS → AWAITING GATE
+
+### Scope checklist
+- [x] `pyproject.toml` — `openpyxl`, `reportlab`, `python-pptx` added
+- [x] Migration 0016 — `dashboards` + `dashboard_widgets` + RLS
+- [x] Migration 0017 — `media_plans` + `media_plan_channels` + `media_flights` + RLS
+- [x] Migration 0018 — `report_jobs` + `password_reset_tokens` (fixes Phase 1 deviation LOW-001)
+- [x] `src/models/dashboard.py` — Dashboard, DashboardWidget
+- [x] `src/models/media_plan.py` — MediaPlan, MediaPlanChannel, MediaFlight
+- [x] `src/models/report.py` — ReportJob
+- [x] `src/services/dashboard.py` — CRUD, widget management, duplicate, JSON-Schema config validation, edit guard
+- [x] `src/services/onboarding.py` — checklist progress, step complete/skip/skip-all, tour show/dismiss, idempotent start
+- [x] `src/services/media_plan.py` — plan CRUD, channel/flight add with budget + date guards, approval state machine, duplicate
+- [x] `src/services/report.py` — async job create (Celery dispatch), status poll, list
+- [x] `src/schemas/dashboard.py`, `src/schemas/onboarding.py`, `src/schemas/media_plan.py`, `src/schemas/report.py`
+- [x] `src/api/v1/dashboards.py` — CRUD + widget endpoints + export (202 pattern)
+- [x] `src/api/v1/onboarding.py` — checklist, step actions, tours, demo-data seed
+- [x] `src/api/v1/media_plans.py` — plans, channels, flights, approve, duplicate, export
+- [x] `src/api/v1/reports.py` — create (202), poll, list
+- [x] `src/main.py` — Phase 4 routers registered
+- [x] `src/worker/tasks/reports.py` — `generate_report` Celery task (PDF/Excel/PPTX with openpyxl/reportlab stubs)
+- [x] `src/worker/tasks/onboarding.py` — `seed_demo_data_task` Celery task (idempotent)
+- [x] `scripts/backup.sh` — pg_dump snapshot script (auto-prune to 20 most recent)
+- [x] Tests — unit: dashboard (config validation, edit guard), media plan (date/budget guards)
+- [x] Tests — integration: dashboards (RBAC, 202 export, non-owner 403), media plans (RBAC, over-allocation 409, flight date 422, 202 export), reports (202 create, poll, cross-org 404)
+- [x] `qa/phase-4.md` manual QA checklist
+
+### Deviations
+| # | Spec | Actual | Reason |
+|---|------|--------|--------|
+| 1 | GCS signed URL for exports | `data:` URI stub in dev (task returns base64); prod path wired | No live GCS credentials in dev; upload path is a 1-line swap in `_run_report` |
+| 2 | python-pptx PPTX export | Implemented with try/except ImportError stub | Library installed; production produces real PPTX |
+| 3 | Cloud Run Terraform | Terraform stubs deferred | Infrastructure provisioning is human-triggered; stubs tracked as Phase 4 final step |
+| 4 | Penetration test | Not automated | External pen-test is a human/vendor activity |
+
+### Commits in this phase
+<!-- agent fills in after commit -->

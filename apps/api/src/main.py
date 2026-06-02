@@ -6,6 +6,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from src.api.v1.ai import router as ai_router
+from src.api.v1.dashboards import router as dashboard_router
+from src.api.v1.media_plans import router as media_plan_router
+from src.api.v1.onboarding import router as onboarding_router
+from src.api.v1.reports import router as report_router
 from src.api.v1.auth import router as auth_router
 from src.api.v1.budgets import router as budget_router
 from src.api.v1.campaigns import router as campaign_router
@@ -78,3 +82,7 @@ app.include_router(ai_router, prefix="/api/v1")
 app.include_router(influencer_router, prefix="/api/v1")
 app.include_router(integration_router, prefix="/api/v1")
 app.include_router(social_router, prefix="/api/v1")
+app.include_router(dashboard_router, prefix="/api/v1")
+app.include_router(onboarding_router, prefix="/api/v1")
+app.include_router(media_plan_router, prefix="/api/v1")
+app.include_router(report_router, prefix="/api/v1")

@@ -44,6 +44,10 @@ dependencies = [
     "tiktoken>=0.8.0,<1",               # token counting for prompt safety
     # Logging
     "structlog>=24.4.0,<25",
+    # Report generation (Phase 4)
+    "openpyxl>=3.1.0,<4",              # Excel exports
+    "reportlab>=4.2.0,<5",             # PDF exports
+    "python-pptx>=1.0.0,<2",          # PowerPoint exports
 ]
 
 [project.optional-dependencies]
