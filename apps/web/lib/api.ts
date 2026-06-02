@@ -474,17 +474,20 @@ export async function listInfluencers(params?: {
 
 // ── Reports ───────────────────────────────────────────────────────────
 
+export type ReportFormat = "pdf" | "excel" | "pptx";
+
 export interface ReportJob {
   id: string;
-  format: string;
+  format: ReportFormat;
   status: "pending" | "running" | "completed" | "failed";
   download_url: string | null;
   error_detail: string | null;
+  completed_at: string | null;
   created_at: string;
 }
 
 export async function createReport(body: {
-  format: "pdf" | "excel" | "pptx";
+  format: ReportFormat;
   parameters: Record<string, unknown>;
 }): Promise<ReportJob> {
   return apiFetch<ReportJob>("/reports", {
@@ -495,6 +498,10 @@ export async function createReport(body: {
 
 export async function getReport(id: string): Promise<ReportJob> {
   return apiFetch<ReportJob>(`/reports/${id}`);
+}
+
+export async function listReports(): Promise<ReportJob[]> {
+  return apiFetch<ReportJob[]>("/reports");
 }
 
 // ── Media Plans ───────────────────────────────────────────────────────
