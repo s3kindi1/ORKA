@@ -57,12 +57,18 @@ async function apiFetch<T>(
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    const err = body?.error as ApiError | undefined;
-    throw new OrkaError(
-      res.status,
-      err?.code ?? "unknown",
-      err?.message ?? `Request failed (${res.status})`,
-    );
+    // FastAPI 422 returns { detail: [{msg, loc}] }; our handlers return { error: {code, message} }
+    let message = `Request failed (${res.status})`;
+    if (body?.error?.message) {
+      message = body.error.message;
+    } else if (Array.isArray(body?.detail) && body.detail.length > 0) {
+      message = body.detail
+        .map((d: { msg?: string; loc?: string[] }) =>
+          d.loc ? `${d.loc.slice(1).join(".")}: ${d.msg}` : d.msg,
+        )
+        .join(" · ");
+    }
+    throw new OrkaError(res.status, body?.error?.code ?? "unknown", message);
   }
 
   if (res.status === 204) return undefined as T;
@@ -198,6 +204,36 @@ export interface Budget {
 export async function listBudgets(campaignId?: string): Promise<Budget[]> {
   const qs = campaignId ? `?campaign_id=${campaignId}` : "";
   return apiFetch<Budget[]>(`/budgets${qs}`);
+}
+
+export async function createBudget(body: {
+  name: string;
+  total_amount: string;
+  currency?: string;
+  campaign_id?: string;
+}): Promise<Budget> {
+  return apiFetch<Budget>("/budgets", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function allocateBudget(
+  id: string,
+  amount: string,
+  cost_center_name?: string,
+): Promise<Budget> {
+  return apiFetch<Budget>(`/budgets/${id}/allocate`, {
+    method: "POST",
+    body: JSON.stringify({
+      amount,
+      ...(cost_center_name ? { cost_center_name } : {}),
+    }),
+  });
+}
+
+export async function approveBudget(id: string): Promise<Budget> {
+  return apiFetch<Budget>(`/budgets/${id}/approve`, { method: "POST" });
 }
 
 // ── Notifications ─────────────────────────────────────────────────────
