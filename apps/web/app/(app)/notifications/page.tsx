@@ -43,7 +43,7 @@ function NotifCard({ n, onRead }: { n: Notification; onRead: (id: string) => voi
 
 export default function NotificationsPage() {
   const qc = useQueryClient();
-  const { data: notifications, isLoading } = useQuery({ queryKey: ["notifications"], queryFn: listNotifications, refetchInterval: 30_000 });
+  const { data: notifications, isLoading } = useQuery({ queryKey: ["notifications"], queryFn: () => listNotifications(), refetchInterval: 30_000 });
   const markOne = useMutation({ mutationFn: markRead, onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }) });
   const markAll = useMutation({ mutationFn: markAllRead, onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }) });
 

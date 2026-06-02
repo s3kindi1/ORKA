@@ -17,7 +17,9 @@ router = APIRouter(prefix="/users", tags=["users"])
 @router.get("/me", response_model=UserResponse)
 async def get_me(ctx: AuthCtx, db: DB) -> UserResponse:
     user = await user_svc.get_user_by_id(db=db, user_id=ctx.user_id)
-    return UserResponse.model_validate(user)
+    resp = UserResponse.model_validate(user)
+    resp.role = ctx.role  # active role for the current org (from JWT, not stored on User)
+    return resp
 
 
 @router.patch("/me", response_model=UserResponse)

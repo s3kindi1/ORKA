@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Plus, Search, Megaphone, ChevronRight } from "lucide-react";
+import { Plus, Search, Megaphone, ChevronRight, X } from "lucide-react";
 import { listCampaigns, createCampaign, transitionCampaign, type Campaign } from "@/lib/api";
 
 const STATUS: Record<Campaign["status"], string> = {
@@ -113,11 +114,25 @@ function CampaignCard({ c }: { c: Campaign }) {
 
 // ── Page ──────────────────────────────────────────────────────────────
 
-export default function CampaignsPage() {
+const STATUS_LABEL: Record<string, string> = {
+  draft: "Draft",
+  pending_approval: "Pending Approval",
+  approved: "Approved",
+  live: "Live",
+  completed: "Completed",
+};
+
+function CampaignsInner() {
+  const params = useSearchParams();
+  const statusFilter = params.get("status"); // drill-down from dashboard KPI cards
   const [showCreate, setShowCreate] = useState(false);
   const [search, setSearch] = useState("");
   const { data: campaigns, isLoading } = useQuery({ queryKey: ["campaigns"], queryFn: listCampaigns });
-  const filtered = campaigns?.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
+  const filtered = campaigns?.filter(
+    (c) =>
+      c.name.toLowerCase().includes(search.toLowerCase()) &&
+      (!statusFilter || c.status === statusFilter),
+  );
 
   return (
     <>
@@ -134,6 +149,17 @@ export default function CampaignsPage() {
             <Plus size={14} />New Campaign
           </button>
         </div>
+
+        {statusFilter && (
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700">
+              Filtered: {STATUS_LABEL[statusFilter] ?? statusFilter}
+              <Link href="/campaigns" className="rounded-full p-0.5 hover:bg-violet-100">
+                <X size={11} />
+              </Link>
+            </span>
+          </div>
+        )}
 
         <div className="relative">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -162,5 +188,14 @@ export default function CampaignsPage() {
         )}
       </div>
     </>
+  );
+}
+
+export default function CampaignsPage() {
+  // useSearchParams must sit under a Suspense boundary in the App Router.
+  return (
+    <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-gray-100" />}>
+      <CampaignsInner />
+    </Suspense>
   );
 }

@@ -169,6 +169,9 @@ export async function signOut(): Promise<void> {
 
 // ── Users ─────────────────────────────────────────────────────────────
 
+export type UserRole =
+  | "super_admin" | "org_admin" | "manager" | "analyst" | "finance" | "viewer";
+
 export interface User {
   id: string;
   email: string;
@@ -178,6 +181,16 @@ export interface User {
   mfa_enabled: boolean;
   status: string;
   created_at: string;
+  role: UserRole | null;
+}
+
+// Roles that may approve campaigns/budgets (manager and above).
+const APPROVER_ROLES: ReadonlySet<UserRole> = new Set<UserRole>([
+  "super_admin", "org_admin", "manager", "finance",
+]);
+
+export function canApprove(role: UserRole | null | undefined): boolean {
+  return !!role && APPROVER_ROLES.has(role);
 }
 
 export async function getMe(): Promise<User> {
@@ -211,6 +224,7 @@ export interface Campaign {
   budget_total: string | null;
   created_by: string;
   approved_by: string | null;
+  approved_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -328,8 +342,76 @@ export interface Notification {
   created_at: string;
 }
 
-export async function listNotifications(): Promise<Notification[]> {
-  return apiFetch<Notification[]>("/notifications");
+export async function listNotifications(params?: {
+  limit?: number;
+  unread_only?: boolean;
+}): Promise<Notification[]> {
+  const qs = new URLSearchParams();
+  if (params?.limit) qs.set("limit", String(params.limit));
+  if (params?.unread_only) qs.set("unread_only", "true");
+  const suffix = qs.toString() ? `?${qs}` : "";
+  return apiFetch<Notification[]>(`/notifications${suffix}`);
+}
+
+/**
+ * Subscribe to the real-time notification SSE stream.
+ *
+ * Uses fetch + a ReadableStream reader (not EventSource) so the JWT travels in
+ * the Authorization header — never in the URL/query, which would risk it being
+ * logged (CLAUDE.md §4.3 token hygiene).
+ *
+ * @param onNotification called with each parsed notification payload
+ * @returns an unsubscribe function; caller MUST call it on unmount
+ */
+export function subscribeNotifications(
+  onNotification: (data: unknown) => void,
+): () => void {
+  if (typeof window === "undefined") return () => {};
+  const token = getToken();
+  if (!token) return () => {};
+
+  const controller = new AbortController();
+
+  (async () => {
+    try {
+      const res = await fetch(`${BASE}/api/v1/notifications/stream`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
+      });
+      if (!res.ok || !res.body) return;
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        // SSE frames are separated by a blank line
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() ?? "";
+        for (const frame of frames) {
+          const dataLine = frame
+            .split("\n")
+            .find((l) => l.startsWith("data:"));
+          if (!dataLine) continue;
+          const payload = dataLine.slice(5).trim();
+          if (!payload || payload === "connected") continue;
+          try {
+            onNotification(JSON.parse(payload));
+          } catch {
+            onNotification(payload);
+          }
+        }
+      }
+    } catch {
+      // Aborted or network error — caller's polling fallback takes over
+    }
+  })();
+
+  return () => controller.abort();
 }
 
 export async function getUnreadCount(): Promise<number> {

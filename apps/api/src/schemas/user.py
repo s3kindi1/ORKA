@@ -18,6 +18,8 @@ class UserResponse(BaseModel):
     mfa_enabled: bool
     status: UserStatus
     created_at: datetime
+    # Active membership role for the current org (set per-request, not stored on User)
+    role: UserRole | None = None
 
     model_config = {"from_attributes": True}
 
