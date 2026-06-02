@@ -10,6 +10,7 @@ const BASE =
 // ── Token helpers ─────────────────────────────────────────────────────
 
 export const TOKEN_KEY = "orka_access_token";
+const REFRESH_KEY = "orka_refresh_token";
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -22,6 +23,47 @@ export function setToken(token: string): void {
 
 export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(REFRESH_KEY);
+}
+
+function getRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(REFRESH_KEY);
+}
+
+function setRefreshToken(token: string): void {
+  localStorage.setItem(REFRESH_KEY, token);
+}
+
+// Attempt a silent token refresh. Returns true on success.
+let _refreshing: Promise<boolean> | null = null;
+async function tryRefresh(): Promise<boolean> {
+  // Deduplicate concurrent refresh attempts
+  if (_refreshing) return _refreshing;
+  _refreshing = (async () => {
+    const rt = getRefreshToken();
+    if (!rt) return false;
+    try {
+      const res = await fetch(`${BASE}/api/v1/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: rt }),
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (data.access_token) {
+        setToken(data.access_token);
+        if (data.refresh_token) setRefreshToken(data.refresh_token);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      _refreshing = null;
+    }
+  })();
+  return _refreshing;
 }
 
 // ── Core fetch wrapper ────────────────────────────────────────────────
@@ -45,6 +87,7 @@ export class OrkaError extends Error {
 async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
+  _retry = true,
 ): Promise<T> {
   const token = getToken();
   const headers: Record<string, string> = {
@@ -55,9 +98,18 @@ async function apiFetch<T>(
 
   const res = await fetch(`${BASE}/api/v1${path}`, { ...options, headers });
 
+  // 401 → try a silent refresh once, then retry the original request
+  if (res.status === 401 && _retry) {
+    const refreshed = await tryRefresh();
+    if (refreshed) return apiFetch<T>(path, options, false);
+    // Refresh failed — redirect to sign-in
+    clearToken();
+    if (typeof window !== "undefined") window.location.href = "/sign-in";
+    throw new OrkaError(401, "session_expired", "Your session has expired. Please sign in again.");
+  }
+
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    // FastAPI 422 returns { detail: [{msg, loc}] }; our handlers return { error: {code, message} }
     let message = `Request failed (${res.status})`;
     if (body?.error?.message) {
       message = body.error.message;
@@ -90,20 +142,24 @@ export async function signUp(body: {
   full_name: string;
   org_name: string;
 }): Promise<AuthTokens> {
-  return apiFetch<AuthTokens>("/auth/signup", {
+  const tokens = await apiFetch<AuthTokens>("/auth/signup", {
     method: "POST",
     body: JSON.stringify(body),
   });
+  if (tokens.refresh_token) setRefreshToken(tokens.refresh_token);
+  return tokens;
 }
 
 export async function signIn(body: {
   email: string;
   password: string;
 }): Promise<AuthTokens> {
-  return apiFetch<AuthTokens>("/auth/signin", {
+  const tokens = await apiFetch<AuthTokens>("/auth/signin", {
     method: "POST",
     body: JSON.stringify(body),
   });
+  if (tokens.refresh_token) setRefreshToken(tokens.refresh_token);
+  return tokens;
 }
 
 export async function signOut(): Promise<void> {
