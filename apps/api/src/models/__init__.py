@@ -19,6 +19,7 @@ from src.models.social import ListeningTopic, SocialMention, CompetitorProfile
 from src.models.dashboard import Dashboard, DashboardWidget
 from src.models.media_plan import MediaPlan, MediaPlanChannel, MediaFlight
 from src.models.report import ReportJob
+from src.models.calendar_event import CalendarEvent
 
 __all__ = [
     "Base",
@@ -59,4 +60,5 @@ __all__ = [
     "MediaPlanChannel",
     "MediaFlight",
     "ReportJob",
+    "CalendarEvent",
 ]

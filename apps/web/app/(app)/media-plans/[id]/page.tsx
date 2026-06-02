@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft, Plus, CheckCircle2, Copy, CalendarDays, Loader2, X, AlertTriangle,
+  Eye, EyeOff,
 } from "lucide-react";
+import { MonthCalendar } from "@/components/calendar/month-calendar";
 import {
   getMediaPlanCalendar, addChannel, addFlight, approveMediaPlan, duplicateMediaPlan,
   type MediaPlanCalendar, type MediaChannel, type MediaFlight,
@@ -314,6 +316,19 @@ export default function MediaPlanDetailPage() {
   const [addChannelOpen, setAddChannelOpen] = useState(false);
   const [flightFor, setFlightFor] = useState<MediaChannel | null>(null);
 
+  // Show/hide the shared team calendar — preference persisted per user.
+  const [showCalendar, setShowCalendar] = useState(true);
+  useEffect(() => {
+    const saved = localStorage.getItem("orka_show_campaign_calendar");
+    if (saved !== null) setShowCalendar(saved === "true");
+  }, []);
+  function toggleCalendar() {
+    setShowCalendar((v) => {
+      localStorage.setItem("orka_show_campaign_calendar", String(!v));
+      return !v;
+    });
+  }
+
   const { data: plan, isLoading, error } = useQuery({
     queryKey: ["media-plan-calendar", id],
     queryFn: () => getMediaPlanCalendar(id),
@@ -394,7 +409,21 @@ export default function MediaPlanDetailPage() {
         ))}
       </div>
 
-      {/* Calendar */}
+      {/* Shared team campaign calendar (oversee all campaigns) */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-gray-800">Team Campaign Calendar</h2>
+          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-500">shared with your team</span>
+        </div>
+        <button onClick={toggleCalendar}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">
+          {showCalendar ? <EyeOff size={13} /> : <Eye size={13} />}
+          {showCalendar ? "Hide calendar" : "Show calendar"}
+        </button>
+      </div>
+      {showCalendar && <MonthCalendar />}
+
+      {/* Media plan flight Gantt */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold text-gray-800">Media Calendar</h2>

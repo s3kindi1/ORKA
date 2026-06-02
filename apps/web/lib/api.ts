@@ -629,6 +629,48 @@ export async function addFlight(
   );
 }
 
+// ── Calendar events (shared team campaign calendar) ───────────────────
+
+export type CalendarEventType =
+  | "campaign" | "launch" | "meeting" | "deadline" | "review" | "other";
+
+export interface CalendarEvent {
+  id: string;
+  org_id: string;
+  title: string;
+  event_type: CalendarEventType;
+  start_date: string;
+  end_date: string;
+  all_day: boolean;
+  campaign_id: string | null;
+  notes: string | null;
+  color: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export async function listCalendarEvents(start: string, end: string): Promise<CalendarEvent[]> {
+  return apiFetch<CalendarEvent[]>(`/calendar-events?start=${start}&end=${end}`);
+}
+
+export async function createCalendarEvent(body: {
+  title: string;
+  event_type: CalendarEventType;
+  start_date: string;
+  end_date?: string;
+  campaign_id?: string;
+  notes?: string;
+}): Promise<CalendarEvent> {
+  return apiFetch<CalendarEvent>("/calendar-events", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteCalendarEvent(id: string): Promise<void> {
+  await apiFetch(`/calendar-events/${id}`, { method: "DELETE" });
+}
+
 // ── Settings ──────────────────────────────────────────────────────────
 
 export interface OrgSettings {
