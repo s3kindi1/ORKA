@@ -4,8 +4,10 @@
 
 ## Current Status (as of 2026-06-02)
 
-All 4 phases built and pushed to GitHub (`main` branch). The stack runs via `docker compose up`.
-**Next action:** run `docker compose up`, smoke-test the app end-to-end, then formally close phase gates.
+All 4 phases built. Stack verified running **locally** (Docker infra: db/redis/mail + local API/web) and smoke-tested end-to-end. Real-time dashboard enhancements (§M3/Phase 2) added on top, with tests.
+**Next action (recommended):** wire real events (campaign approval, budget >80%) to emit notifications so the bell/toast fires from user actions — closing the Phase 2 "notification <3s of triggering event" exit criterion. Then formally close phase gates.
+
+> **Local run note:** the full `docker compose up` web build kept timing out fetching the large `@next/swc` binary, so the working setup is **Docker for infra only** (`docker compose up db redis mail -d`) + API via `.venv` uvicorn + web via `node node_modules/next/dist/bin/next dev`. `.env` hostnames switched from Docker service names to `localhost`.
 
 | Phase | Backend | Frontend | Tests | Gate closed? |
 |-------|---------|----------|-------|-------------|
@@ -223,11 +225,34 @@ All 4 phases built and pushed to GitHub (`main` branch). The stack runs via `doc
 
 ---
 
+## Session log — 2026-06-02
+
+### Stack brought up locally + hardened
+- `next` 15.1.0 → **15.3.3** (fixes CVE-2025-66478 middleware bypass); approved pnpm build scripts (`esbuild`, `sharp`, `unrs-resolver`); raised pnpm `fetch-timeout` to 10m in `Dockerfile.web`. Added root `pnpm-lock.yaml`. — commit `6ee8bec`
+- Ran stack: Docker infra (db/redis/mail) + local uvicorn + local Next.js dev. Migrations at head (`0018`). Smoke-tested signup → signin → campaign create/get/update/transition → budgets → notifications → 401 on no-auth. All green.
+
+### Dashboard real-time enhancements (§M3 / Phase 2) — commit `24f13fb`
+- **KPI cards** ([components/dashboard/kpi-card.tsx](apps/web/components/dashboard/kpi-card.tsx)): 30s auto-refresh, loading skeletons, threshold colours (amber/red), click-through drill-down, real 7-day sparklines derived from record timestamps (no fabricated data).
+- **Recent Campaigns smart list** ([recent-campaigns.tsx](apps/web/components/dashboard/recent-campaigns.tsx)): budget progress bars (green<70 / amber70-90 / red>90), time-ago, "Awaiting approval", **role-gated Approve** (manager+) with success toast.
+- **Notifications panel** ([notifications-panel.tsx](apps/web/components/dashboard/notifications-panel.tsx)): category filter pills, unread border, mark-read / mark-all-read, deep-link rows.
+- **Top-nav bell** ([top-nav.tsx](apps/web/components/top-nav.tsx)): real-time SSE via `fetch` + `Authorization` header (token never in URL — §4.3), badge pulse + slide-in toast, 30s polling fallback.
+- **Campaigns page**: `?status=` drill-down filter (Suspense-wrapped for `useSearchParams`).
+- **Backend**: expose active membership `role` on `GET /users/me` (enables Approve gating) — `schemas/user.py`, `api/v1/users.py`.
+- **Tests** (all green): backend `tests/integration/notifications/test_notification_sse.py` (SSE delivery <3s, cross-org isolation, per-user targeting); frontend `tests/dashboard-data.test.ts` + `tests/kpi-card.test.tsx` (sparkline data, role gating, SSE fallback, drill-down routing, threshold colour). **143 backend + 16 frontend passing.**
+
+### Known gaps / not done
+- **No event actually emits a notification yet** — `create_notification` is only called by admin broadcast. Campaign approval / budget-80% triggers are NOT wired (recommended next step).
+- `[Archive]` notification action — no backend route (only read/read-all exist).
+- Sparkline shows *creation* trends, not point-in-time metric history (no metrics store exists).
+- `pnpm-workspace.yaml` `allowBuilds` block auto-written by pnpm 11 was reverted (malformed).
+
+---
+
 ## Recommended next steps (2026-06-02)
 
-1. **Smoke-test** — `docker compose up`, walk through the app end-to-end
-2. **Fix any runtime issues** found during smoke-test
-3. **Manual QA** — run `/qa/phase-0.md` through `/qa/phase-4.md` and tick off each item
-4. **Tag restore points** — `phase-0-complete` through `phase-4-complete` after QA passes
-5. **Build missing frontend stubs** — Social Intelligence page, Integrations page, Dashboards builder, Reporting page
-6. **Production deployment** — GCP Cloud Run, Cloud SQL, Secret Manager, CI/CD deploy step
+1. **Wire event-driven notifications** *(recommended)* — emit on campaign submit→pending (alert approvers), approved/live (alert owner), and budget crossing 80%. Add tests. Closes Phase 2 "<3s notification" + "budget-80% alert" exit criteria and makes the new dashboard truly live.
+2. **Build missing frontend stubs** — Social Intelligence, Integrations, Dashboards builder, Reporting page.
+3. **Manual QA** — run `/qa/phase-0.md` through `/qa/phase-4.md` and tick each item.
+4. **Tag restore points** — `phase-0-complete` … `phase-4-complete` after QA passes.
+5. **Push to GitHub** — run secret scan + show `git log origin/main..HEAD --stat` first; human-confirmed only.
+6. **Production deployment** — GCP Cloud Run, Cloud SQL, Secret Manager, CI/CD deploy step.
