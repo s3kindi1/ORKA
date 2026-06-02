@@ -2,10 +2,10 @@
 
 > Maintained by the coding agent. Tick boxes as modules complete. Note every deviation from CLAUDE.md.
 
-## Current Status (as of 2026-06-02)
+## Current Status (as of 2026-06-03)
 
-All 4 phases built. Stack verified running **locally** (Docker infra: db/redis/mail + local API/web) and smoke-tested end-to-end. Real-time dashboard enhancements (§M3/Phase 2) added on top, with tests.
-**Next action (recommended):** wire real events (campaign approval, budget >80%) to emit notifications so the bell/toast fires from user actions — closing the Phase 2 "notification <3s of triggering event" exit criterion. Then formally close phase gates.
+All 4 phases built. Stack verified running **locally** (Docker infra: db/redis/mail + local API/web + Celery worker) and smoke-tested end-to-end. Real-time dashboard, notification preferences, report exports, and an interactive media-plan Gantt + shared team campaign calendar added on top, all with tests. DB at Alembic head **0019**.
+**Next action (recommended):** formally close phase gates (manual QA + restore-point tags), or continue feature polish (calendar assign-to-teammate / drag-to-move, dashboards builder). Latest tests: **156 backend + 17 web green**.
 
 > **Local run note:** the full `docker compose up` web build kept timing out fetching the large `@next/swc` binary, so the working setup is **Docker for infra only** (`docker compose up db redis mail -d`) + API via `.venv` uvicorn + web via `node node_modules/next/dist/bin/next dev`. `.env` hostnames switched from Docker service names to `localhost`.
 
@@ -252,6 +252,39 @@ All 4 phases built. Stack verified running **locally** (Docker infra: db/redis/m
 - `influencers.fake_follower_scored_at` column should be migrated to `TIMESTAMPTZ`.
 - `pnpm-workspace.yaml` `allowBuilds` block auto-written by pnpm 11 was reverted (malformed).
 - Local run needs the **Celery worker running** for budget alerts / scoring (`celery -A src.worker.celery_app worker`).
+
+---
+
+## Session log — 2026-06-03
+
+### Analytics → report export hub (commit `aed4d7c`)
+- Replaced the "Coming soon" analytics stub with a working exports page: pick report type + format (PDF/Excel/PPTX) → 202 job → poll while generating → download (data-URI). Verified live (PDF `pending → completed` <1s via Celery worker, valid `%PDF`). Added `listReports()`.
+
+### Notification preferences UI + quiet-hours fix (commit `76231d3`)
+- Per-category {In-App, Email} grid + quiet-hours pickers on /notifications (§M3 — the last in-scope Phase 2 dashboard gap). Backend bug fixed: `PUT /notifications/preferences` was silently dropping quiet hours; now parses `HH:MM → time` and rejects bad input 422. Unlocks the M3 "disable category suppresses it" + "no emails during quiet hours" criteria.
+
+### Interactive media-plan Gantt calendar (commit `d3cc582`)
+- New `/media-plans/[id]` detail page with a horizontally-scrollable Gantt: week columns, one row per channel, flight bars by date + status colour, hover tooltips, click-for-detail, sticky channel labels, "today" marker. Add-flight/add-channel modals with in-plan date + budget validation. Budget summary cards.
+- Backend: `GET /media-plans/{id}/calendar` (`MediaPlanCalendarResponse`) returns plan + nested channels + flights. **Fixed pre-existing bug**: `POST /channels` 500'd (MissingGreenlet) by lazy-loading `flights` on a fresh channel — now builds the response explicitly. List page links each plan to its calendar.
+
+### Shared team campaign calendar (commit `0da4f1f`)
+- Outlook-style **monthly calendar above the Gantt** for overseeing campaigns: 6-week grid, prev/next/today nav, click-day-to-book modal (title, type, date range, link campaign, notes), colour-coded event chips, click-chip detail + delete, type legend.
+- **Org-shared** (all team members see it; org-scoped + RLS) with a **per-user Show/Hide toggle** persisted in localStorage.
+- New `calendar_events` table — **migration 0019** (additive, RLS, indexes, **tested downgrade** via downgrade→upgrade). Model + schema (end defaults to start; end≥start) + service (index-backed overlap range query, create w/ audit, delete by creator-or-manager) + routes. Any member can book; delete restricted to creator or manager+.
+
+### Bug fixes found by running the Celery worker (commit `370623d` + above)
+- `influencer.score_fake_followers` infinite retry loop — tz-aware datetime written to a naive column; now writes naive UTC. (TODO: migrate `influencers.fake_follower_scored_at` to `TIMESTAMPTZ`.)
+- `add_channel` MissingGreenlet 500 (above).
+
+### Tests added this session
+- Backend: notification SSE delivery/isolation, quiet-hours parser, campaign notification wiring, media-plan calendar + channel-fix regression, calendar-event CRUD/validation → **156 passing**.
+- Frontend: dashboard data/role-gating/SSE-fallback/KPI, drill-down routing → **17 passing**.
+
+### Known gaps / follow-ups
+- Calendar: no assign-to-teammate, no drag-to-move/resize, month-view only (no week view), not yet surfaced on the Dashboard.
+- `[Archive]` notification action still has no backend route.
+- `influencers.fake_follower_scored_at` should migrate to `TIMESTAMPTZ`.
+- Phase gates still not formally closed (no `phase-N-complete` tags yet).
 
 ---
 
