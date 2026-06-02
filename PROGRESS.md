@@ -240,11 +240,18 @@ All 4 phases built. Stack verified running **locally** (Docker infra: db/redis/m
 - **Backend**: expose active membership `role` on `GET /users/me` (enables Approve gating) — `schemas/user.py`, `api/v1/users.py`.
 - **Tests** (all green): backend `tests/integration/notifications/test_notification_sse.py` (SSE delivery <3s, cross-org isolation, per-user targeting); frontend `tests/dashboard-data.test.ts` + `tests/kpi-card.test.tsx` (sparkline data, role gating, SSE fallback, drill-down routing, threshold colour). **143 backend + 16 frontend passing.**
 
+### Event-driven notifications wired (commit `370623d`)
+- Campaign **submit → pending_approval** now emits an org-wide "Campaign awaiting approval" broadcast — verified live (bell +1, correct title/category/action_url). Campaign **approved** notifies the owner (was already wired). Budget **>80%** alert was already coded as a Celery task (`notifications.budget_alert`) and now delivers locally (Celery worker started).
+- Tightened dashboard Approve gating to **org_admin+** and excluded self-approval to match backend RBAC (`canApproveCampaign()` helper); a manager can submit but not approve.
+- Fixed `influencer.score_fake_followers` infinite retry loop — naive UTC datetime written to the `TIMESTAMP WITHOUT TIME ZONE` column (asyncpg rejected tz-aware). TODO: migrate that column to `TIMESTAMPTZ` for schema consistency.
+
 ### Known gaps / not done
-- **No event actually emits a notification yet** — `create_notification` is only called by admin broadcast. Campaign approval / budget-80% triggers are NOT wired (recommended next step).
 - `[Archive]` notification action — no backend route (only read/read-all exist).
+- Notification delivery is org-broadcast or single-user only — no **role-targeted** delivery (so "alert approvers" broadcasts to the whole org).
 - Sparkline shows *creation* trends, not point-in-time metric history (no metrics store exists).
+- `influencers.fake_follower_scored_at` column should be migrated to `TIMESTAMPTZ`.
 - `pnpm-workspace.yaml` `allowBuilds` block auto-written by pnpm 11 was reverted (malformed).
+- Local run needs the **Celery worker running** for budget alerts / scoring (`celery -A src.worker.celery_app worker`).
 
 ---
 
