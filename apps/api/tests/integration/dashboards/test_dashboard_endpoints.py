@@ -42,7 +42,7 @@ async def test_list_dashboards_requires_auth(client: AsyncClient):
 @pytest.mark.asyncio
 async def test_viewer_can_list_dashboards(client: AsyncClient):
     with patch("src.services.dashboard.list_dashboards", new_callable=AsyncMock, return_value=[]):
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -54,7 +54,7 @@ async def test_viewer_can_list_dashboards(client: AsyncClient):
 async def test_create_dashboard_returns_201(client: AsyncClient):
     mock_d = _mock_dashboard()
     with patch("src.services.dashboard.create_dashboard", new_callable=AsyncMock, return_value=mock_d):
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -78,7 +78,7 @@ async def test_dashboard_export_returns_202(client: AsyncClient):
 
     with patch("src.services.report.create_report_job", new_callable=AsyncMock, return_value=mock_job):
         with patch("src.services.dashboard.get_dashboard", new_callable=AsyncMock, return_value=_mock_dashboard()):
-            with patch("src.db.session.get_db") as mock_db:
+            with patch("src.core.dependencies.get_db") as mock_db:
                 db_mock = AsyncMock()
                 mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
                 mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -98,7 +98,7 @@ async def test_delete_non_owner_returns_403(client: AsyncClient):
 
     with patch("src.services.dashboard.delete_dashboard", new_callable=AsyncMock,
                side_effect=ForbiddenError("Only the dashboard owner can edit.")):
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)

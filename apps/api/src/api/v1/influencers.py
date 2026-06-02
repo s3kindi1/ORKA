@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
 from src.core.dependencies import DB, AuthCtx, require_role
 from src.models.influencer import InfluencerPlatform, InfluencerTier
@@ -45,7 +45,7 @@ async def search_influencers(
 
 
 @router.post("", response_model=InfluencerResponse, status_code=201,
-             dependencies=[require_role(UserRole.manager)])
+             dependencies=[Depends(require_role(UserRole.manager))])
 async def create_influencer(body: InfluencerCreateRequest, ctx: AuthCtx, db: DB) -> InfluencerResponse:
     inf = await inf_svc.create_influencer(
         db=db, org_id=ctx.org_id, actor_id=ctx.user_id,
@@ -66,7 +66,7 @@ async def get_influencer(influencer_id: UUID, ctx: AuthCtx, db: DB) -> Influence
 
 
 @router.post("/{influencer_id}/approve", response_model=InfluencerResponse,
-             dependencies=[require_role(UserRole.manager)])
+             dependencies=[Depends(require_role(UserRole.manager))])
 async def approve_influencer(influencer_id: UUID, ctx: AuthCtx, db: DB) -> InfluencerResponse:
     return InfluencerResponse.model_validate(
         await inf_svc.approve_influencer(db=db, influencer_id=influencer_id,
@@ -75,7 +75,7 @@ async def approve_influencer(influencer_id: UUID, ctx: AuthCtx, db: DB) -> Influ
 
 
 @router.post("/{influencer_id}/blocklist", response_model=InfluencerResponse,
-             dependencies=[require_role(UserRole.manager)])
+             dependencies=[Depends(require_role(UserRole.manager))])
 async def blocklist_influencer(influencer_id: UUID, ctx: AuthCtx, db: DB) -> InfluencerResponse:
     return InfluencerResponse.model_validate(
         await inf_svc.blocklist_influencer(db=db, influencer_id=influencer_id,

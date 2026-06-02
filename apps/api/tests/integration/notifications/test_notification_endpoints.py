@@ -40,7 +40,7 @@ async def test_broadcast_requires_org_admin(client: AsyncClient):
 async def test_broadcast_allowed_for_org_admin(client: AsyncClient):
     with patch("src.services.notification.broadcast", new_callable=AsyncMock) as mock_broadcast:
         mock_broadcast.return_value = MagicMock()
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -70,7 +70,7 @@ async def test_settings_invalid_color_rejected(client: AsyncClient):
         from src.core.exceptions import ValidationError
         mock_update.side_effect = ValidationError("Invalid settings: 'notacolor' does not match")
 
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)

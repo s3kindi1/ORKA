@@ -42,7 +42,7 @@ async def test_ai_summary_response_is_labelled(client: AsyncClient):
     campaign_id = uuid4()
 
     with patch("src.api.v1.ai.ai_svc.generate_campaign_summary", new_callable=AsyncMock, return_value=mock_resp):
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -69,7 +69,7 @@ async def test_ai_rate_limit_returns_429(client: AsyncClient):
 
     with patch("src.services.ai_gateway.check_rate_limit", new_callable=AsyncMock,
                side_effect=RateLimitError("AI rate limit exceeded")):
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)

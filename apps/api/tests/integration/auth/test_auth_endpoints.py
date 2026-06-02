@@ -30,7 +30,7 @@ async def test_signup_returns_token_pair(client: AsyncClient):
         refresh = create_refresh_token(uid, uuid4())
 
         mock_signup.return_value = (MagicMock(id=uid), MagicMock(id=oid), access, refresh)
-        with patch("src.db.session.get_db") as mock_get_db:
+        with patch("src.core.dependencies.get_db") as mock_get_db:
             mock_get_db.return_value.__aenter__ = AsyncMock(return_value=AsyncMock())
             mock_get_db.return_value.__aexit__ = AsyncMock(return_value=False)
 
@@ -116,7 +116,7 @@ async def test_protected_endpoint_with_valid_token_passes_auth(client: AsyncClie
         user.created_at = datetime.now(timezone.utc)
         mock_get.return_value = user
 
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -135,7 +135,7 @@ async def test_forgot_password_always_returns_success(client: AsyncClient):
     with patch("src.services.auth.initiate_password_reset", new_callable=AsyncMock) as mock_reset:
         mock_reset.return_value = None  # email not found
 
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)

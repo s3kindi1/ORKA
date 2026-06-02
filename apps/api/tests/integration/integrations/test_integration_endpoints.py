@@ -44,12 +44,23 @@ async def test_viewer_cannot_connect_integration(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_org_admin_can_connect_integration(client: AsyncClient):
-    """org_admin passes RBAC gate; non-403 is the assertion."""
-    resp = await client.post(
-        "/api/v1/integrations",
-        json={"provider": "meta_ads", "credentials": {}, "config": {}},
-        headers=_auth("org_admin"),
-    )
+    """org_admin passes RBAC gate — service mocked so no real DB needed."""
+    from src.models.integration import Integration, IntegrationProvider, IntegrationStatus
+
+    mock_int = MagicMock(spec=Integration)
+    mock_int.id = uuid4()
+    mock_int.org_id = uuid4()
+    mock_int.provider = IntegrationProvider.meta_ads
+    mock_int.status = IntegrationStatus.active
+    mock_int.config = {}
+    mock_int.last_synced_at = None
+
+    with patch("src.services.integration.connect_integration", new_callable=AsyncMock, return_value=mock_int):
+        resp = await client.post(
+            "/api/v1/integrations",
+            json={"provider": "meta_ads", "credentials": {}, "config": {}},
+            headers=_auth("org_admin"),
+        )
     assert resp.status_code != 403
 
 
@@ -64,7 +75,7 @@ async def test_sync_returns_202(client: AsyncClient):
     mock_log.id = log_id
 
     with patch("src.services.integration.trigger_sync", new_callable=AsyncMock, return_value=mock_log):
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -89,7 +100,7 @@ async def test_disconnect_requires_org_admin(client: AsyncClient):
 async def test_list_integrations_accessible_to_all_roles(client: AsyncClient):
     """All authenticated users can view integrations (credentials stripped from response)."""
     with patch("src.services.integration.list_integrations", new_callable=AsyncMock, return_value=[]):
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)

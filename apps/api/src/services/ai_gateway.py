@@ -17,6 +17,7 @@ from enum import Enum
 from typing import Any, Optional
 from uuid import UUID
 
+import redis.asyncio as aioredis  # type: ignore[import-untyped]
 import structlog
 
 from src.config import settings
@@ -51,7 +52,6 @@ class AIResponse:
 
 async def check_rate_limit(org_id: UUID) -> None:
     """Raise RateLimitError if the org has exceeded 20 AI calls/min."""
-    import redis.asyncio as aioredis  # type: ignore[import-untyped]
     key = f"{_REDIS_KEY_PREFIX}{org_id}"
     r = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
     try:

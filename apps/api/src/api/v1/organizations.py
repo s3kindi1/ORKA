@@ -1,6 +1,6 @@
 """Organisation management routes."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from src.core.dependencies import DB, AuthCtx, require_role
 from src.models.membership import UserRole
@@ -24,7 +24,7 @@ async def get_my_org(ctx: AuthCtx, db: DB) -> OrgResponse:
 @router.patch(
     "/me",
     response_model=OrgResponse,
-    dependencies=[require_role(UserRole.org_admin)],
+    dependencies=[Depends(require_role(UserRole.org_admin))],
 )
 async def update_my_org(body: OrgUpdateRequest, ctx: AuthCtx, db: DB) -> OrgResponse:
     org = await org_svc.update_org(
@@ -47,7 +47,7 @@ async def list_departments(ctx: AuthCtx, db: DB) -> list[DepartmentResponse]:
     "/me/departments",
     response_model=DepartmentResponse,
     status_code=201,
-    dependencies=[require_role(UserRole.org_admin)],
+    dependencies=[Depends(require_role(UserRole.org_admin))],
 )
 async def create_department(body: DepartmentCreate, ctx: AuthCtx, db: DB) -> DepartmentResponse:
     dept = await org_svc.create_department(

@@ -25,7 +25,7 @@ async def test_list_influencers_requires_auth(client: AsyncClient):
 async def test_viewer_can_list_influencers(client: AsyncClient):
     """Any authenticated role can search influencers (read-only)."""
     with patch("src.services.influencer.search_influencers", new_callable=AsyncMock, return_value=[]):
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -62,12 +62,32 @@ async def test_analyst_cannot_create_influencer(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_manager_can_create_influencer(client: AsyncClient):
-    """Manager passes RBAC; non-403 expected (no real DB in unit test)."""
-    resp = await client.post(
-        "/api/v1/influencers",
-        json={"handle": "influencer_x", "platform": "tiktok", "follower_count": 1000},
-        headers=_auth("manager"),
-    )
+    """Manager passes RBAC — service mocked so no real DB needed."""
+    from src.models.influencer import Influencer, InfluencerStatus, InfluencerTier, InfluencerPlatform
+    from datetime import datetime, timezone
+
+    mock_inf = MagicMock(spec=Influencer)
+    mock_inf.id = uuid4()
+    mock_inf.org_id = uuid4()
+    mock_inf.handle = "influencer_x"
+    mock_inf.platform = InfluencerPlatform.tiktok
+    mock_inf.full_name = None
+    mock_inf.profile_url = None
+    mock_inf.follower_count = 1000
+    mock_inf.avg_engagement_rate = Decimal("0")
+    mock_inf.fake_follower_score = Decimal("0")
+    mock_inf.niche_tags = []
+    mock_inf.tier = InfluencerTier.nano
+    mock_inf.status = InfluencerStatus.pending
+    mock_inf.fake_follower_scored_at = None
+    mock_inf.created_at = datetime.now(timezone.utc)
+
+    with patch("src.services.influencer.create_influencer", new_callable=AsyncMock, return_value=mock_inf):
+        resp = await client.post(
+            "/api/v1/influencers",
+            json={"handle": "influencer_x", "platform": "tiktok", "follower_count": 1000},
+            headers=_auth("manager"),
+        )
     assert resp.status_code != 403
 
 
@@ -105,7 +125,7 @@ async def test_blocklist_blocked_influencer_returns_409(client: AsyncClient):
         mock_inf.created_at = datetime.now(timezone.utc)
         mock_block.return_value = mock_inf
 
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -127,7 +147,7 @@ async def test_cross_org_influencer_returns_404(client: AsyncClient):
 
     with patch("src.services.influencer.get_influencer", new_callable=AsyncMock,
                side_effect=NotFoundError("Influencer not found.")):
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)

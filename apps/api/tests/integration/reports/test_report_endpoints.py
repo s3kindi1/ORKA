@@ -43,7 +43,7 @@ async def test_create_report_returns_202(client: AsyncClient):
     mock_job = _mock_job()
 
     with patch("src.services.report.create_report_job", new_callable=AsyncMock, return_value=mock_job):
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -67,7 +67,7 @@ async def test_poll_completed_job_returns_download_url(client: AsyncClient):
     mock_job.id = job_id
 
     with patch("src.services.report.get_report_job", new_callable=AsyncMock, return_value=mock_job):
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -86,7 +86,7 @@ async def test_cross_org_report_job_returns_404(client: AsyncClient):
 
     with patch("src.services.report.get_report_job", new_callable=AsyncMock,
                side_effect=NotFoundError("Report job not found.")):
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)

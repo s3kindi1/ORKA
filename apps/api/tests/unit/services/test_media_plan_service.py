@@ -70,6 +70,7 @@ class TestChannelBudgetGuard:
         plan.total_budget = Decimal("1000")
         plan.currency = "OMR"
         plan.channels = []
+        plan.allocated_budget = Decimal("0")   # property must be set explicitly on mock
 
         with patch("src.services.media_plan.get_plan", new_callable=AsyncMock, return_value=plan):
             with pytest.raises(ConflictError, match="exceed"):

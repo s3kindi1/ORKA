@@ -3,7 +3,7 @@
 import asyncio
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 
 from src.core.dependencies import DB, AuthCtx, require_role
@@ -70,7 +70,7 @@ async def update_preferences(
 
 
 @router.post("/broadcast", response_model=MessageResponse,
-             dependencies=[require_role(UserRole.org_admin)])
+             dependencies=[Depends(require_role(UserRole.org_admin))])
 async def broadcast(body: BroadcastRequest, ctx: AuthCtx, db: DB) -> MessageResponse:
     await notif_svc.broadcast(
         db=db, org_id=ctx.org_id, actor_id=ctx.user_id, actor_role=ctx.role,

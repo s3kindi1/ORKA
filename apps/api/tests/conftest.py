@@ -36,6 +36,35 @@ def _patch_jwt_keys(monkeypatch):
     monkeypatch.setattr(settings, "JWT_PUBLIC_KEY", public_pem)
 
 
+@pytest.fixture(autouse=True)
+def override_db_dependency():
+    """Override FastAPI DB dependencies for all tests — no real Postgres needed.
+
+    Uses app.dependency_overrides so the mock is resolved at request time
+    (not at import time), avoiding the patch-target problem with Depends().
+    """
+    from unittest.mock import MagicMock
+    from src.core.dependencies import get_db, get_db_with_rls
+
+    async def _mock_db():
+        db = AsyncMock()
+        db.execute = AsyncMock(
+            return_value=AsyncMock(
+                scalar_one_or_none=MagicMock(return_value=None),
+                scalars=MagicMock(return_value=AsyncMock(all=MagicMock(return_value=[]))),
+            )
+        )
+        db.flush = AsyncMock()
+        db.commit = AsyncMock()
+        db.add = MagicMock()
+        yield db
+
+    app.dependency_overrides[get_db] = _mock_db
+    app.dependency_overrides[get_db_with_rls] = _mock_db
+    yield
+    app.dependency_overrides.clear()
+
+
 @pytest.fixture
 async def client() -> AsyncClient:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:

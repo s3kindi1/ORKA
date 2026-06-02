@@ -5,15 +5,24 @@ from decimal import Decimal
 import pytest
 
 from src.models.budget import Budget, BudgetStatus
+from unittest.mock import MagicMock
 
 
-def _make_budget(total: str, allocated: str = "0", actual: str = "0") -> Budget:
-    b = Budget.__new__(Budget)
-    b.total_amount = Decimal(total)
-    b.allocated_amount = Decimal(allocated)
-    b.actual_spend = Decimal(actual)
+def _make_budget(total: str, allocated: str = "0", actual: str = "0"):
+    """Return a mock with the same properties as Budget."""
+    t, a, s = Decimal(total), Decimal(allocated), Decimal(actual)
+    b = MagicMock(spec=Budget)
+    b.total_amount = t
+    b.allocated_amount = a
+    b.actual_spend = s
     b.currency = "OMR"
     b.status = BudgetStatus.approved
+    # Re-implement the two properties so they compute from the mock attributes
+    type(b).remaining = property(lambda self: self.total_amount - self.allocated_amount)
+    type(b).utilisation_pct = property(
+        lambda self: (float(self.actual_spend) / float(self.total_amount) * 100)
+        if self.total_amount else 0.0
+    )
     return b
 
 

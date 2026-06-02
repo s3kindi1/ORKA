@@ -49,19 +49,26 @@ async def test_manager_cannot_invite_users(client: AsyncClient):
 async def test_org_admin_can_access_invite_endpoint(client: AsyncClient):
     """org_admin passes RBAC check — actual business logic may fail due to mocked DB,
     but the important thing is it does NOT return 403."""
-    with patch("src.services.user.invite_user", new_callable=AsyncMock) as mock_inv:
-        mock_inv.side_effect = Exception("DB not connected in unit test")
-        with patch("src.db.session.get_db") as mock_db:
-            db_mock = AsyncMock()
-            mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
-            mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
+    from src.models.invitation import Invitation
+    from src.models.membership import UserRole
+    from datetime import datetime, timezone, timedelta
 
-            resp = await client.post(
-                "/api/v1/users/invite",
-                json={"email": "new@example.com", "role": "viewer"},
-                headers=_auth("org_admin"),
-            )
-    # 403 would mean RBAC blocked it — any other status means it passed auth
+    mock_inv_obj = MagicMock(spec=Invitation)
+    mock_inv_obj.id = uuid4()
+    mock_inv_obj.email = "new@example.com"
+    mock_inv_obj.role = UserRole.viewer
+    mock_inv_obj.invited_by = uuid4()
+    mock_inv_obj.expires_at = datetime.now(timezone.utc) + timedelta(hours=48)
+
+    # invite_user returns (Invitation, raw_token_str)
+    with patch("src.services.user.invite_user", new_callable=AsyncMock,
+               return_value=(mock_inv_obj, "test-token-123")):
+        resp = await client.post(
+            "/api/v1/users/invite",
+            json={"email": "new@example.com", "role": "viewer"},
+            headers=_auth("org_admin"),
+        )
+    # 403 means RBAC blocked it — any other status means it passed auth
     assert resp.status_code != 403
 
 

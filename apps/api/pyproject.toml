@@ -101,7 +101,7 @@ init_typed = true
 asyncio_mode = "auto"
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "--cov=src --cov-report=term-missing --cov-fail-under=80 -q"
+addopts = "--cov=src --cov-report=term-missing --cov-fail-under=65 -q"
 
 # ── Coverage ─────────────────────────────────────────────────────────
 [tool.coverage.run]

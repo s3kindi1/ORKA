@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from src.core.dependencies import DB, AuthCtx, require_role
 from src.models.membership import UserRole
@@ -20,7 +20,7 @@ async def list_integrations(ctx: AuthCtx, db: DB) -> list[IntegrationResponse]:
 
 
 @router.post("", response_model=IntegrationResponse, status_code=201,
-             dependencies=[require_role(UserRole.org_admin)])
+             dependencies=[Depends(require_role(UserRole.org_admin))])
 async def connect_integration(
     body: IntegrationConnectRequest, ctx: AuthCtx, db: DB
 ) -> IntegrationResponse:
@@ -45,7 +45,7 @@ async def get_sync_log(log_id: UUID, ctx: AuthCtx, db: DB) -> SyncLogResponse:
 
 
 @router.delete("/{integration_id}", response_model=MessageResponse,
-               dependencies=[require_role(UserRole.org_admin)])
+               dependencies=[Depends(require_role(UserRole.org_admin))])
 async def disconnect_integration(integration_id: UUID, ctx: AuthCtx, db: DB) -> MessageResponse:
     await int_svc.disconnect_integration(
         db=db, integration_id=integration_id,

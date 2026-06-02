@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import Boolean, Enum as SAEnum, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Enum as SAEnum, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -65,8 +65,6 @@ class Dashboard(Base, UUIDPrimaryKey, TimestampMixin):
 class DashboardWidget(Base, UUIDPrimaryKey):
     __tablename__ = "dashboard_widgets"
 
-    from datetime import datetime
-    from sqlalchemy import DateTime, func
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False,
     )

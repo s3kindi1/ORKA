@@ -62,7 +62,7 @@ async def test_sentiment_summary_returns_crisis_flag(client: AsyncClient):
     }
 
     with patch("src.services.social.get_sentiment_summary", new_callable=AsyncMock, return_value=mock_summary):
-        with patch("src.db.session.get_db") as mock_db:
+        with patch("src.core.dependencies.get_db") as mock_db:
             db_mock = AsyncMock()
             mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)

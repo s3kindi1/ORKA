@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from src.core.dependencies import DB, AuthCtx, require_role
 from src.models.membership import UserRole
@@ -39,7 +39,7 @@ async def update_me(body: UserUpdateRequest, ctx: AuthCtx, db: DB) -> UserRespon
     "/invite",
     response_model=InviteResponse,
     status_code=201,
-    dependencies=[require_role(UserRole.org_admin)],
+    dependencies=[Depends(require_role(UserRole.org_admin))],
 )
 async def invite_user(body: InviteRequest, ctx: AuthCtx, db: DB) -> InviteResponse:
     from src.services.user import invite_user as _invite
@@ -91,7 +91,7 @@ async def accept_invite(token: str, full_name: str, password: str, db: DB) -> di
 @router.patch(
     "/{user_id}/suspend",
     response_model=MessageResponse,
-    dependencies=[require_role(UserRole.org_admin)],
+    dependencies=[Depends(require_role(UserRole.org_admin))],
 )
 async def suspend_user(user_id: UUID, ctx: AuthCtx, db: DB) -> MessageResponse:
     await user_svc.suspend_user(db=db, user_id=user_id, org_id=ctx.org_id, actor_id=ctx.user_id)
@@ -101,7 +101,7 @@ async def suspend_user(user_id: UUID, ctx: AuthCtx, db: DB) -> MessageResponse:
 @router.delete(
     "/{user_id}",
     response_model=MessageResponse,
-    dependencies=[require_role(UserRole.org_admin)],
+    dependencies=[Depends(require_role(UserRole.org_admin))],
 )
 async def delete_user(user_id: UUID, ctx: AuthCtx, db: DB) -> MessageResponse:
     await user_svc.delete_user(db=db, user_id=user_id, org_id=ctx.org_id, actor_id=ctx.user_id)

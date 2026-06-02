@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
 from src.core.dependencies import DB, AuthCtx, require_role
 from src.models.membership import UserRole
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/budgets", tags=["budgets"])
 
 
 @router.post("", response_model=BudgetResponse, status_code=201,
-             dependencies=[require_role(UserRole.manager)])
+             dependencies=[Depends(require_role(UserRole.manager))])
 async def create_budget(body: BudgetCreateRequest, ctx: AuthCtx, db: DB) -> BudgetResponse:
     b = await budget_svc.create_budget(
         db=db, org_id=ctx.org_id, actor_id=ctx.user_id,
@@ -48,7 +48,7 @@ async def get_budget(budget_id: UUID, ctx: AuthCtx, db: DB) -> BudgetResponse:
 
 
 @router.post("/{budget_id}/allocate", response_model=BudgetResponse,
-             dependencies=[require_role(UserRole.manager)])
+             dependencies=[Depends(require_role(UserRole.manager))])
 async def allocate_budget(budget_id: UUID, body: BudgetAllocateRequest,
                           ctx: AuthCtx, db: DB) -> BudgetResponse:
     b = await budget_svc.allocate(
@@ -60,7 +60,7 @@ async def allocate_budget(budget_id: UUID, body: BudgetAllocateRequest,
 
 
 @router.post("/{budget_id}/approve", response_model=BudgetResponse,
-             dependencies=[require_role(UserRole.finance)])
+             dependencies=[Depends(require_role(UserRole.finance))])
 async def approve_budget(budget_id: UUID, ctx: AuthCtx, db: DB) -> BudgetResponse:
     b = await budget_svc.approve_budget(
         db=db, budget_id=budget_id, org_id=ctx.org_id,
@@ -70,7 +70,7 @@ async def approve_budget(budget_id: UUID, ctx: AuthCtx, db: DB) -> BudgetRespons
 
 
 @router.post("/{budget_id}/vendor-costs", response_model=VendorCostResponse, status_code=201,
-             dependencies=[require_role(UserRole.manager)])
+             dependencies=[Depends(require_role(UserRole.manager))])
 async def add_vendor_cost(budget_id: UUID, body: VendorCostCreate,
                           ctx: AuthCtx, db: DB) -> VendorCostResponse:
     v = await budget_svc.add_vendor_cost(

@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
 from src.core.dependencies import DB, AuthCtx, require_role
 from src.models.membership import UserRole
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/campaigns", tags=["campaigns"])
 
 
 @router.post("", response_model=CampaignResponse, status_code=201,
-             dependencies=[require_role(UserRole.manager)])
+             dependencies=[Depends(require_role(UserRole.manager))])
 async def create_campaign(body: CampaignCreateRequest, ctx: AuthCtx, db: DB) -> CampaignResponse:
     c = await campaign_svc.create_campaign(
         db=db, org_id=ctx.org_id, actor_id=ctx.user_id,
@@ -46,7 +46,7 @@ async def get_campaign(campaign_id: UUID, ctx: AuthCtx, db: DB) -> CampaignRespo
 
 
 @router.patch("/{campaign_id}", response_model=CampaignResponse,
-              dependencies=[require_role(UserRole.manager)])
+              dependencies=[Depends(require_role(UserRole.manager))])
 async def update_campaign(campaign_id: UUID, body: CampaignUpdateRequest,
                           ctx: AuthCtx, db: DB) -> CampaignResponse:
     c = await campaign_svc.update_campaign(

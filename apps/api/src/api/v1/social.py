@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Query
 
 from src.core.dependencies import DB, AuthCtx, require_role
 from src.models.membership import UserRole
@@ -13,7 +13,7 @@ router = APIRouter(prefix="/social", tags=["social"])
 
 
 @router.post("/topics", status_code=201,
-             dependencies=[require_role(UserRole.analyst)])
+             dependencies=[Depends(require_role(UserRole.analyst))])
 async def create_topic(name: str, keywords: list[str], ctx: AuthCtx, db: DB) -> dict:
     topic = await social_svc.create_topic(
         db=db, org_id=ctx.org_id, actor_id=ctx.user_id,
@@ -29,14 +29,16 @@ async def list_topics(ctx: AuthCtx, db: DB) -> list[dict]:
 
 
 @router.get("/topics/{topic_id}/summary")
-async def sentiment_summary(topic_id: UUID, days: int = 7, ctx: AuthCtx, db: DB) -> dict:
+async def sentiment_summary(
+    topic_id: UUID, ctx: AuthCtx, db: DB, days: int = Query(default=7, ge=1, le=90)
+) -> dict:
     return await social_svc.get_sentiment_summary(
         db=db, org_id=ctx.org_id, topic_id=topic_id, days=days
     )
 
 
 @router.post("/competitors", status_code=201,
-             dependencies=[require_role(UserRole.analyst)])
+             dependencies=[Depends(require_role(UserRole.analyst))])
 async def create_competitor(name: str, ctx: AuthCtx, db: DB) -> dict:
     competitor = await social_svc.create_competitor(
         db=db, org_id=ctx.org_id, actor_id=ctx.user_id, name=name

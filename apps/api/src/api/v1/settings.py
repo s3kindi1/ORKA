@@ -1,6 +1,6 @@
 """Organisation settings routes."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from src.core.dependencies import DB, AuthCtx, require_role
 from src.models.membership import UserRole
@@ -16,7 +16,7 @@ async def get_settings(ctx: AuthCtx, db: DB) -> dict:
 
 
 @router.patch("", response_model=dict,
-              dependencies=[require_role(UserRole.org_admin)])
+              dependencies=[Depends(require_role(UserRole.org_admin))])
 async def update_settings(body: OrgSettingsUpdate, ctx: AuthCtx, db: DB) -> dict:
     patch = body.model_dump(exclude_none=True)
     return await settings_svc.update_settings(

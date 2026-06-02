@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
 from src.core.dependencies import DB, AuthCtx, require_role
 from src.models.membership import UserRole
@@ -31,7 +31,7 @@ async def list_plans(
 
 
 @router.post("", response_model=MediaPlanResponse, status_code=201,
-             dependencies=[require_role(UserRole.manager)])
+             dependencies=[Depends(require_role(UserRole.manager))])
 async def create_plan(body: MediaPlanCreateRequest, ctx: AuthCtx, db: DB) -> MediaPlanResponse:
     plan = await mp_svc.create_plan(
         db=db, org_id=ctx.org_id, actor_id=ctx.user_id,
@@ -49,7 +49,7 @@ async def get_plan(plan_id: UUID, ctx: AuthCtx, db: DB) -> MediaPlanResponse:
 
 
 @router.post("/{plan_id}/approve", response_model=MediaPlanResponse,
-             dependencies=[require_role(UserRole.manager)])
+             dependencies=[Depends(require_role(UserRole.manager))])
 async def approve_plan(plan_id: UUID, ctx: AuthCtx, db: DB) -> MediaPlanResponse:
     return MediaPlanResponse.model_validate(
         await mp_svc.approve_plan(db=db, plan_id=plan_id, org_id=ctx.org_id, actor_id=ctx.user_id)
@@ -64,7 +64,7 @@ async def duplicate_plan(plan_id: UUID, ctx: AuthCtx, db: DB) -> MediaPlanRespon
 
 
 @router.post("/{plan_id}/channels", response_model=MediaChannelResponse, status_code=201,
-             dependencies=[require_role(UserRole.manager)])
+             dependencies=[Depends(require_role(UserRole.manager))])
 async def add_channel(
     plan_id: UUID, body: MediaChannelCreateRequest, ctx: AuthCtx, db: DB
 ) -> MediaChannelResponse:
@@ -78,7 +78,7 @@ async def add_channel(
 
 @router.post("/{plan_id}/channels/{channel_id}/flights",
              response_model=MediaFlightResponse, status_code=201,
-             dependencies=[require_role(UserRole.manager)])
+             dependencies=[Depends(require_role(UserRole.manager))])
 async def add_flight(
     plan_id: UUID, channel_id: UUID, body: MediaFlightCreateRequest, ctx: AuthCtx, db: DB
 ) -> MediaFlightResponse:
@@ -91,7 +91,9 @@ async def add_flight(
 
 
 @router.post("/{plan_id}/export", status_code=202)
-async def export_plan(plan_id: UUID, fmt: str = "excel", ctx: AuthCtx, db: DB) -> dict:
+async def export_plan(
+    plan_id: UUID, ctx: AuthCtx, db: DB, fmt: str = Query(default="excel")
+) -> dict:
     from src.services.report import create_report_job
     from src.models.report import ReportFormat
     try:

@@ -113,7 +113,9 @@ async def delete_widget(
 
 
 @router.post("/{dashboard_id}/export", status_code=202)
-async def export_dashboard(dashboard_id: UUID, fmt: str = "pdf", ctx: AuthCtx, db: DB) -> dict:
+async def export_dashboard(
+    dashboard_id: UUID, ctx: AuthCtx, db: DB, fmt: str = Query(default="pdf")
+) -> dict:
     """Trigger an async export job. Returns 202 + job_id to poll."""
     from src.services.report import create_report_job
     from src.models.report import ReportFormat
