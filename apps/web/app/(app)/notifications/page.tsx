@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bell, Check, CheckCheck } from "lucide-react";
 import { listNotifications, markRead, markAllRead, type Notification } from "@/lib/api";
+import { NotificationPreferences } from "@/components/notifications/preferences";
 
 const PRIORITY_DOT: Record<string, string> = {
   critical: "bg-red-500", high: "bg-amber-400", medium: "bg-blue-400", low: "bg-gray-300",
@@ -63,6 +64,8 @@ export default function NotificationsPage() {
           </button>
         )}
       </div>
+
+      <NotificationPreferences />
 
       {isLoading && (
         <div className="space-y-3">{[...Array(4)].map((_, i) => <div key={i} className="h-20 animate-pulse rounded-xl bg-gray-100" />)}</div>

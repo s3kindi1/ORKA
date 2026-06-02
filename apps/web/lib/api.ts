@@ -441,6 +441,30 @@ export async function markAllRead(): Promise<void> {
   await apiFetch("/notifications/read-all", { method: "POST" });
 }
 
+// Per-category delivery preferences (§M3): {category: {in_app, email}} + quiet hours.
+export type NotificationChannelPref = { in_app: boolean; email: boolean };
+
+export interface NotificationPrefs {
+  preferences: Record<string, NotificationChannelPref>;
+  quiet_hours_start: string | null;
+  quiet_hours_end: string | null;
+}
+
+export async function getNotificationPreferences(): Promise<NotificationPrefs> {
+  return apiFetch<NotificationPrefs>("/notifications/preferences");
+}
+
+export async function updateNotificationPreferences(body: {
+  preferences?: Record<string, NotificationChannelPref>;
+  quiet_hours_start?: string | null;
+  quiet_hours_end?: string | null;
+}): Promise<{ message: string }> {
+  return apiFetch("/notifications/preferences", {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
 // ── Influencers ───────────────────────────────────────────────────────
 
 export interface Influencer {

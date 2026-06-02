@@ -1,11 +1,13 @@
 """Notification Centre routes — list, mark-read, preferences, SSE stream, broadcast."""
 
 import asyncio
+from datetime import time
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 
+from src.core.exceptions import ValidationError
 from src.core.dependencies import DB, AuthCtx, require_role
 from src.models.membership import UserRole
 from src.schemas.common import MessageResponse
@@ -58,6 +60,17 @@ async def get_preferences(ctx: AuthCtx, db: DB) -> dict:
             "quiet_hours_end": str(prefs.quiet_hours_end) if prefs.quiet_hours_end else None}
 
 
+def _parse_quiet_hour(value: str | None) -> time | None:
+    """Parse an 'HH:MM' string into a time; empty/None clears the value."""
+    if not value:
+        return None
+    try:
+        hh, mm = value.split(":")[:2]
+        return time(hour=int(hh), minute=int(mm))
+    except (ValueError, TypeError) as exc:
+        raise ValidationError(f"Invalid time '{value}'; expected HH:MM.") from exc
+
+
 @router.put("/preferences", response_model=MessageResponse)
 async def update_preferences(
     body: NotificationPreferencesUpdate, ctx: AuthCtx, db: DB
@@ -65,7 +78,8 @@ async def update_preferences(
     prefs = await notif_svc.get_or_create_preferences(db=db, user_id=ctx.user_id)
     if body.preferences:
         prefs.preferences = {**prefs.preferences, **body.preferences}
-    # quiet hours parsing deferred — string stored as-is for Phase 2
+    prefs.quiet_hours_start = _parse_quiet_hour(body.quiet_hours_start)
+    prefs.quiet_hours_end = _parse_quiet_hour(body.quiet_hours_end)
     return MessageResponse(message="Preferences updated.")
 
 
