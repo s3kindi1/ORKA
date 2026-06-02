@@ -17,14 +17,13 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.execute("CREATE TYPE org_plan AS ENUM ('free', 'pro', 'enterprise')")
 
     op.create_table(
         "organizations",
         sa.Column("id", UUID(as_uuid=True), primary_key=True, server_default=sa.text("gen_random_uuid()")),
         sa.Column("name", sa.String(255), nullable=False),
         sa.Column("slug", sa.String(128), nullable=False),
-        sa.Column("plan", sa.Enum("free", "pro", "enterprise", name="org_plan", create_type=False), nullable=False, server_default="free"),
+        sa.Column("plan", sa.Enum("free", "pro", "enterprise", name="org_plan"), nullable=False, server_default="free"),
         sa.Column("settings", JSONB, nullable=False, server_default="{}"),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),

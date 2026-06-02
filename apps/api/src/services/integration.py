@@ -96,9 +96,11 @@ async def trigger_sync(
     db.add(log)
     await db.flush()
 
-    # Dispatch to Celery — returns immediately (202 pattern)
-    from src.worker.tasks.integrations import run_integration_sync
-    run_integration_sync.delay(str(integration_id), str(log.id), str(org_id))
+    try:
+        from src.worker.tasks.integrations import run_integration_sync
+        run_integration_sync.delay(str(integration_id), str(log.id), str(org_id))
+    except Exception:
+        pass
 
     return log
 

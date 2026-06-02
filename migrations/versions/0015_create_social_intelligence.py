@@ -19,8 +19,7 @@ _TENANT_TABLES = ["competitor_profiles", "social_mentions", "listening_topics"]
 
 
 def upgrade() -> None:
-    op.execute("CREATE TYPE sentiment_label AS ENUM ('positive','neutral','negative','crisis')")
-    op.execute("CREATE TYPE social_platform AS ENUM ('twitter','instagram','tiktok','youtube','linkedin','news','web')")
+
 
     op.create_table(
         "listening_topics",
@@ -40,13 +39,13 @@ def upgrade() -> None:
         sa.Column("org_id", UUID(as_uuid=True), sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False),
         sa.Column("topic_id", UUID(as_uuid=True), sa.ForeignKey("listening_topics.id", ondelete="CASCADE"), nullable=False),
         sa.Column("platform", sa.Enum("twitter","instagram","tiktok","youtube","linkedin","news","web",
-                                      name="social_platform", create_type=False), nullable=False),
+                                      name="social_platform"), nullable=False),
         sa.Column("external_id", sa.String(255), nullable=True),
         sa.Column("author_handle", sa.String(128), nullable=True),
         sa.Column("content_snippet", sa.Text(), nullable=True),
         sa.Column("url", sa.Text(), nullable=True),
         sa.Column("sentiment", sa.Enum("positive","neutral","negative","crisis",
-                                       name="sentiment_label", create_type=False),
+                                       name="sentiment_label"),
                   nullable=False, server_default="neutral"),
         sa.Column("sentiment_score", NUMERIC(4, 3), nullable=True),
         sa.Column("reach", sa.Integer(), nullable=False, server_default="0"),

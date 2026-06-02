@@ -38,7 +38,6 @@ def _create_hierarchy_table(name: str, self_fk: str) -> None:
 
 
 def upgrade() -> None:
-    op.execute("CREATE TYPE user_role AS ENUM ('super_admin', 'org_admin', 'manager', 'analyst', 'finance', 'viewer')")
 
     # Hierarchy tables (departments must come before memberships — FK dependency)
     for tbl in reversed(_HIERARCHY_TABLES):
@@ -50,7 +49,7 @@ def upgrade() -> None:
         sa.Column("id", UUID(as_uuid=True), primary_key=True, server_default=sa.text("gen_random_uuid()")),
         sa.Column("user_id", UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
         sa.Column("org_id", UUID(as_uuid=True), sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False),
-        sa.Column("role", sa.Enum("super_admin", "org_admin", "manager", "analyst", "finance", "viewer", name="user_role", create_type=False), nullable=False),
+        sa.Column("role", sa.Enum("super_admin", "org_admin", "manager", "analyst", "finance", "viewer", name="user_role"), nullable=False),
         sa.Column("department_id", UUID(as_uuid=True), sa.ForeignKey("departments.id", ondelete="SET NULL"), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),

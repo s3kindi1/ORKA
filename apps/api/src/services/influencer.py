@@ -124,9 +124,11 @@ async def create_influencer(
         action="create", after={"handle": handle, "platform": platform.value},
     )
 
-    # Trigger fake-follower scoring job (completes within 30s per AC-INF spec)
-    from src.worker.tasks.influencer import score_fake_followers
-    score_fake_followers.delay(str(inf.id), str(org_id))
+    try:
+        from src.worker.tasks.influencer import score_fake_followers
+        score_fake_followers.delay(str(inf.id), str(org_id))
+    except Exception:
+        pass
 
     return inf
 

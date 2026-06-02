@@ -12,6 +12,10 @@ class Base(DeclarativeBase):
     pass
 
 
+def _now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 class TimestampMixin:
     """Adds created_at / updated_at to any model."""
 
@@ -20,10 +24,12 @@ class TimestampMixin:
         server_default=func.now(),
         nullable=False,
     )
+    # onupdate uses a Python callable so SQLAlchemy stores the value in-memory
+    # rather than marking the column expired (which would trigger a lazy async load).
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
-        onupdate=func.now(),
+        onupdate=_now_utc,
         nullable=False,
     )
 

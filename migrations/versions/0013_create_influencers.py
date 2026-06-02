@@ -24,10 +24,9 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.execute("CREATE TYPE influencer_platform AS ENUM ('instagram','tiktok','youtube','twitter','snapchat')")
-    op.execute("CREATE TYPE influencer_tier AS ENUM ('nano','micro','macro','mega')")
-    op.execute("CREATE TYPE influencer_status AS ENUM ('pending','approved','blocked')")
-    op.execute("CREATE TYPE influencer_payment_status AS ENUM ('unpaid','partial','paid')")
+
+
+
 
     op.create_table(
         "influencers",
@@ -35,7 +34,7 @@ def upgrade() -> None:
         sa.Column("org_id", UUID(as_uuid=True), sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False),
         sa.Column("handle", sa.String(128), nullable=False),
         sa.Column("platform", sa.Enum("instagram","tiktok","youtube","twitter","snapchat",
-                                      name="influencer_platform", create_type=False), nullable=False),
+                                      name="influencer_platform"), nullable=False),
         sa.Column("full_name", sa.String(255), nullable=True),
         sa.Column("profile_url", sa.Text(), nullable=True),
         sa.Column("bio", sa.Text(), nullable=True),
@@ -46,9 +45,9 @@ def upgrade() -> None:
         sa.Column("audience_age_split", JSONB, nullable=True),
         sa.Column("niche_tags", JSONB, nullable=True, server_default="[]"),
         sa.Column("tier", sa.Enum("nano","micro","macro","mega",
-                                  name="influencer_tier", create_type=False), nullable=False),
+                                  name="influencer_tier"), nullable=False),
         sa.Column("status", sa.Enum("pending","approved","blocked",
-                                    name="influencer_status", create_type=False),
+                                    name="influencer_status"),
                   nullable=False, server_default="pending"),
         sa.Column("fake_follower_scored_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
@@ -98,7 +97,7 @@ def upgrade() -> None:
         sa.Column("currency", sa.String(3), nullable=False, server_default="OMR"),
         sa.Column("deliverables", JSONB, nullable=False, server_default="[]"),
         sa.Column("payment_status", sa.Enum("unpaid","partial","paid",
-                                            name="influencer_payment_status", create_type=False),
+                                            name="influencer_payment_status"),
                   nullable=False, server_default="unpaid"),
         sa.Column("performance_snapshot", JSONB, nullable=True),
         sa.Column("assigned_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),

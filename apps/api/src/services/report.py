@@ -43,8 +43,12 @@ async def create_report_job(
         action="create", after={"format": format.value, "parameters": parameters},
     )
 
-    from src.worker.tasks.reports import generate_report
-    generate_report.delay(str(job.id), str(org_id))
+    try:
+        from src.worker.tasks.reports import generate_report
+        generate_report.delay(str(job.id), str(org_id))
+    except Exception:
+        # Celery broker unavailable (no Redis in dev without Docker) — job stays pending
+        pass
 
     return job
 

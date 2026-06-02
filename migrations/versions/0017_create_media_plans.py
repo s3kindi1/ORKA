@@ -22,10 +22,9 @@ _FLIGHT_STATUSES = "('planned','live','paused','completed')"
 
 
 def upgrade() -> None:
-    op.execute(f"CREATE TYPE media_plan_objective AS ENUM {_OBJECTIVES}")
-    op.execute(f"CREATE TYPE media_plan_status AS ENUM {_PLAN_STATUSES}")
-    op.execute(f"CREATE TYPE media_channel AS ENUM {_CHANNELS}")
-    op.execute(f"CREATE TYPE media_flight_status AS ENUM {_FLIGHT_STATUSES}")
+
+
+
 
     op.create_table(
         "media_plans",
@@ -35,7 +34,7 @@ def upgrade() -> None:
         sa.Column("title", sa.String(255), nullable=False),
         sa.Column("objective", sa.Enum(
             "awareness", "consideration", "conversion", "retention",
-            name="media_plan_objective", create_type=False,
+            name="media_plan_objective",
         ), nullable=False),
         sa.Column("target_audience", JSONB, nullable=True),
         sa.Column("total_budget", NUMERIC(14, 2), nullable=False),
@@ -44,7 +43,7 @@ def upgrade() -> None:
         sa.Column("end_date", sa.Date(), nullable=False),
         sa.Column("status", sa.Enum(
             "draft", "approved", "live", "completed",
-            name="media_plan_status", create_type=False,
+            name="media_plan_status",
         ), nullable=False, server_default="draft"),
         sa.Column("approved_by", UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
         sa.Column("approved_at", sa.DateTime(timezone=True), nullable=True),
@@ -63,7 +62,7 @@ def upgrade() -> None:
         sa.Column("channel", sa.Enum(
             "google_search", "google_display", "meta", "tiktok", "linkedin",
             "youtube", "ooh", "print", "tv", "radio", "other",
-            name="media_channel", create_type=False,
+            name="media_channel",
         ), nullable=False),
         sa.Column("allocated_budget", NUMERIC(14, 2), nullable=False, server_default="0"),
         sa.Column("objective_kpis", JSONB, nullable=True),
@@ -84,7 +83,7 @@ def upgrade() -> None:
         sa.Column("actual_spend", NUMERIC(12, 2), nullable=False, server_default="0"),
         sa.Column("status", sa.Enum(
             "planned", "live", "paused", "completed",
-            name="media_flight_status", create_type=False,
+            name="media_flight_status",
         ), nullable=False, server_default="planned"),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),

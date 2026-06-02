@@ -20,8 +20,7 @@ _WIDGET_TYPES = "('kpi_card','line_chart','bar_chart','pie_chart','table','map',
 
 
 def upgrade() -> None:
-    op.execute(f"CREATE TYPE dashboard_visibility AS ENUM {_VISIBILITIES}")
-    op.execute(f"CREATE TYPE dashboard_widget_type AS ENUM {_WIDGET_TYPES}")
+
 
     op.create_table(
         "dashboards",
@@ -32,7 +31,7 @@ def upgrade() -> None:
         sa.Column("description", sa.Text(), nullable=True),
         sa.Column("visibility", sa.Enum(
             "private", "team", "org", "template",
-            name="dashboard_visibility", create_type=False,
+            name="dashboard_visibility",
         ), nullable=False, server_default="private"),
         sa.Column("team_id", UUID(as_uuid=True), sa.ForeignKey("teams.id", ondelete="SET NULL"), nullable=True),
         sa.Column("is_default", sa.Boolean(), nullable=False, server_default="false"),
@@ -52,7 +51,7 @@ def upgrade() -> None:
         sa.Column("dashboard_id", UUID(as_uuid=True), sa.ForeignKey("dashboards.id", ondelete="CASCADE"), nullable=False),
         sa.Column("widget_type", sa.Enum(
             "kpi_card", "line_chart", "bar_chart", "pie_chart", "table", "map", "text", "image",
-            name="dashboard_widget_type", create_type=False,
+            name="dashboard_widget_type",
         ), nullable=False),
         sa.Column("title", sa.String(255), nullable=True),
         sa.Column("position", JSONB, nullable=False, server_default='{"x":0,"y":0,"w":4,"h":3}'),

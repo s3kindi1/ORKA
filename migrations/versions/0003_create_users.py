@@ -17,7 +17,6 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.execute("CREATE TYPE user_status AS ENUM ('active', 'suspended', 'deleted')")
 
     op.create_table(
         "users",
@@ -31,7 +30,7 @@ def upgrade() -> None:
         sa.Column("department_name", sa.String(128), nullable=True),
         sa.Column("mfa_enabled", sa.Boolean(), nullable=False, server_default="false"),
         sa.Column("mfa_secret", sa.Text(), nullable=True),
-        sa.Column("status", sa.Enum("active", "suspended", "deleted", name="user_status", create_type=False), nullable=False, server_default="active"),
+        sa.Column("status", sa.Enum("active", "suspended", "deleted", name="user_status"), nullable=False, server_default="active"),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
     )

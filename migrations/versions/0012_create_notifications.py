@@ -17,13 +17,6 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.execute(
-        "CREATE TYPE notification_category AS ENUM "
-        "('campaign', 'budget', 'report', 'ai', 'system', 'social')"
-    )
-    op.execute(
-        "CREATE TYPE notification_priority AS ENUM ('low', 'medium', 'high', 'critical')"
-    )
 
     op.create_table(
         "notifications",
@@ -32,12 +25,12 @@ def upgrade() -> None:
         sa.Column("user_id", UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=True),
         sa.Column("type", sa.String(64), nullable=False),
         sa.Column("category", sa.Enum("campaign", "budget", "report", "ai", "system", "social",
-                                      name="notification_category", create_type=False), nullable=False),
+                                      name="notification_category"), nullable=False),
         sa.Column("title", sa.String(255), nullable=False),
         sa.Column("body", sa.Text(), nullable=False),
         sa.Column("action_url", sa.Text(), nullable=True),
         sa.Column("priority", sa.Enum("low", "medium", "high", "critical",
-                                      name="notification_priority", create_type=False),
+                                      name="notification_priority"),
                   nullable=False, server_default="medium"),
         sa.Column("is_read", sa.Boolean(), nullable=False, server_default="false"),
         sa.Column("is_archived", sa.Boolean(), nullable=False, server_default="false"),

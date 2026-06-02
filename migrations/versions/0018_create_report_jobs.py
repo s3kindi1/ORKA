@@ -20,8 +20,7 @@ _REPORT_STATUSES = "('pending','running','completed','failed')"
 
 
 def upgrade() -> None:
-    op.execute(f"CREATE TYPE report_format AS ENUM {_REPORT_FORMATS}")
-    op.execute(f"CREATE TYPE report_job_status AS ENUM {_REPORT_STATUSES}")
+
 
     op.create_table(
         "report_jobs",
@@ -30,11 +29,11 @@ def upgrade() -> None:
         sa.Column("requested_by", UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
         sa.Column("format", sa.Enum(
             "pdf", "excel", "pptx",
-            name="report_format", create_type=False,
+            name="report_format",
         ), nullable=False),
         sa.Column("status", sa.Enum(
             "pending", "running", "completed", "failed",
-            name="report_job_status", create_type=False,
+            name="report_job_status",
         ), nullable=False, server_default="pending"),
         # Parameters: entity_type (campaign/dashboard/media_plan), entity_id, date_range, filters
         sa.Column("parameters", JSONB, nullable=False, server_default="{}"),

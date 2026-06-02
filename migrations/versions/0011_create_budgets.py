@@ -19,8 +19,7 @@ _TENANT_TABLES = ["cost_centers", "vendor_costs", "budgets"]
 
 
 def upgrade() -> None:
-    op.execute("CREATE TYPE budget_status AS ENUM ('draft', 'pending_approval', 'approved')")
-    op.execute("CREATE TYPE vendor_cost_status AS ENUM ('pending', 'approved', 'paid')")
+
 
     op.create_table(
         "budgets",
@@ -33,7 +32,7 @@ def upgrade() -> None:
         sa.Column("actual_spend", sa.Numeric(14, 2), nullable=False, server_default="0"),
         sa.Column("currency", sa.String(3), nullable=False, server_default="OMR"),
         sa.Column("status", sa.Enum("draft", "pending_approval", "approved",
-                                    name="budget_status", create_type=False),
+                                    name="budget_status"),
                   nullable=False, server_default="draft"),
         sa.Column("approved_by", UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
         sa.Column("created_by", UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
@@ -69,7 +68,7 @@ def upgrade() -> None:
         sa.Column("amount", sa.Numeric(14, 2), nullable=False),
         sa.Column("invoice_ref", sa.String(128), nullable=True),
         sa.Column("status", sa.Enum("pending", "approved", "paid",
-                                    name="vendor_cost_status", create_type=False),
+                                    name="vendor_cost_status"),
                   nullable=False, server_default="pending"),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),

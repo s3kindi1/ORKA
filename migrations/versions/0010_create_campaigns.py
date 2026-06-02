@@ -17,18 +17,13 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.execute(
-        "CREATE TYPE campaign_status AS ENUM "
-        "('draft', 'pending_approval', 'approved', 'live', 'completed')"
-    )
-
     op.create_table(
         "campaigns",
         sa.Column("id", UUID(as_uuid=True), primary_key=True, server_default=sa.text("gen_random_uuid()")),
         sa.Column("org_id", UUID(as_uuid=True), sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False),
         sa.Column("name", sa.String(255), nullable=False),
         sa.Column("status", sa.Enum("draft", "pending_approval", "approved", "live", "completed",
-                                    name="campaign_status", create_type=False),
+                                    name="campaign_status"),
                   nullable=False, server_default="draft"),
         sa.Column("objective", sa.Text(), nullable=True),
         sa.Column("start_date", sa.Date(), nullable=True),

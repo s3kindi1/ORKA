@@ -2,6 +2,7 @@
 
 from uuid import UUID
 
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends, Query
 
 from src.core.dependencies import DB, AuthCtx, require_role
@@ -12,12 +13,17 @@ from src.services import social as social_svc
 router = APIRouter(prefix="/social", tags=["social"])
 
 
+class TopicCreateRequest(BaseModel):
+    name: str
+    keywords: list[str] = []
+
+
 @router.post("/topics", status_code=201,
              dependencies=[Depends(require_role(UserRole.analyst))])
-async def create_topic(name: str, keywords: list[str], ctx: AuthCtx, db: DB) -> dict:
+async def create_topic(body: TopicCreateRequest, ctx: AuthCtx, db: DB) -> dict:
     topic = await social_svc.create_topic(
         db=db, org_id=ctx.org_id, actor_id=ctx.user_id,
-        name=name, keywords=keywords,
+        name=body.name, keywords=body.keywords,
     )
     return {"id": str(topic.id), "name": topic.name}
 

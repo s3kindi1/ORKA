@@ -17,7 +17,6 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.execute("CREATE TYPE onboarding_status AS ENUM ('in_progress', 'completed', 'skipped_all')")
 
     op.create_table(
         "onboarding_checklists",
@@ -39,7 +38,7 @@ def upgrade() -> None:
         sa.Column("completed_steps", JSONB, nullable=False, server_default="[]"),
         sa.Column("skipped_steps", JSONB, nullable=False, server_default="[]"),
         sa.Column("current_step", sa.Text(), nullable=True),
-        sa.Column("status", sa.Enum("in_progress", "completed", "skipped_all", name="onboarding_status", create_type=False), nullable=False, server_default="in_progress"),
+        sa.Column("status", sa.Enum("in_progress", "completed", "skipped_all", name="onboarding_status"), nullable=False, server_default="in_progress"),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
