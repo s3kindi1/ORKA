@@ -29,9 +29,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!getToken()) {
-      router.replace("/sign-in");
-    }
+    if (!getToken()) router.replace("/sign-in");
   }, [router]);
 
   return (
@@ -39,7 +37,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <Sidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
         <TopNav title={getTitle(pathname)} />
-        <main className="flex-1 overflow-y-auto bg-slate-950 p-6">
+        <main className="flex-1 overflow-y-auto bg-[#f5f6fa] p-6">
           {children}
         </main>
       </div>

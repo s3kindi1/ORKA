@@ -7,12 +7,10 @@ export const metadata: Metadata = {
   description: "Multi-tenant marketing intelligence platform for the GCC region",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-slate-950 antialiased">
+      <body className="min-h-screen bg-[#f5f6fa] antialiased">
         <QueryProvider>{children}</QueryProvider>
       </body>
     </html>
