@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Megaphone, Check, Clock, CheckCircle2 } from "lucide-react";
 import {
-  listCampaigns, listBudgets, transitionCampaign, getMe, canApprove,
+  listCampaigns, listBudgets, transitionCampaign, getMe, canApproveCampaign,
   type Campaign, type Budget,
 } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
@@ -153,7 +153,6 @@ export function RecentCampaigns({ limit = 5 }: { limit?: number }) {
     (a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
   );
   const shown = sorted.slice(0, limit);
-  const userCanApprove = canApprove(me?.role);
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -180,7 +179,7 @@ export function RecentCampaigns({ limit = 5 }: { limit?: number }) {
             key={c.id}
             c={c}
             budget={rollup.get(c.id)}
-            canUserApprove={userCanApprove}
+            canUserApprove={canApproveCampaign(me?.role, { isOwner: c.created_by === me?.id })}
             approving={approve.isPending}
             onApprove={(camp) => approve.mutate(camp)}
           />

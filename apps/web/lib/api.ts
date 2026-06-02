@@ -184,13 +184,27 @@ export interface User {
   role: UserRole | null;
 }
 
-// Roles that may approve campaigns/budgets (manager and above).
+// General approver roles (manager and above) — used for budget-style approvals.
 const APPROVER_ROLES: ReadonlySet<UserRole> = new Set<UserRole>([
   "super_admin", "org_admin", "manager", "finance",
 ]);
 
 export function canApprove(role: UserRole | null | undefined): boolean {
   return !!role && APPROVER_ROLES.has(role);
+}
+
+// Campaign approval is stricter: org_admin+ only, and the backend also forbids
+// approving your own campaign. Mirror that here so we don't show a 403 button.
+const CAMPAIGN_APPROVER_ROLES: ReadonlySet<UserRole> = new Set<UserRole>([
+  "super_admin", "org_admin",
+]);
+
+export function canApproveCampaign(
+  role: UserRole | null | undefined,
+  opts?: { isOwner?: boolean },
+): boolean {
+  if (!role || !CAMPAIGN_APPROVER_ROLES.has(role)) return false;
+  return !opts?.isOwner; // creator cannot approve their own campaign
 }
 
 export async function getMe(): Promise<User> {

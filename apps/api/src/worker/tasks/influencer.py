@@ -44,6 +44,9 @@ async def _compute_and_store_score(influencer_id: str, org_id: str) -> None:
         # Never store raw follower data.
         mock_score = Decimal(str(round(random.uniform(2.0, 35.0), 2)))
         influencer.fake_follower_score = mock_score
-        influencer.fake_follower_scored_at = datetime.now(timezone.utc)
+        # Column is TIMESTAMP WITHOUT TIME ZONE — store a naive UTC value so
+        # asyncpg doesn't reject a tz-aware datetime. (TODO: migrate the column
+        # to TIMESTAMPTZ for consistency with the rest of the schema.)
+        influencer.fake_follower_scored_at = datetime.now(timezone.utc).replace(tzinfo=None)
         await db.commit()
         logger.info("influencer.scored", influencer_id=influencer_id, score=str(mock_score))

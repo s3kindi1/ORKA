@@ -113,10 +113,27 @@ async def transition_status(
         before={"status": before_status}, after={"status": new_status.value},
     )
 
-    # Fire notification for approval
-    if new_status == CampaignStatus.approved:
-        from src.services.notification import create_notification
-        from src.models.notification import NotificationCategory, NotificationPriority
+    # Fire event-driven notifications on the relevant transitions.
+    from src.models.notification import NotificationCategory, NotificationPriority
+    from src.services.notification import create_notification
+
+    if new_status == CampaignStatus.pending_approval:
+        # Alert approvers that a campaign needs review (org-wide broadcast —
+        # the notification system has no role-targeted delivery yet).
+        await create_notification(
+            db=db,
+            org_id=org_id,
+            user_id=None,
+            type="campaign.pending_approval",
+            category=NotificationCategory.campaign,
+            title="Campaign awaiting approval",
+            body=f"Campaign '{campaign.name}' was submitted and needs approval.",
+            action_url="/campaigns?status=pending_approval",
+            priority=NotificationPriority.high,
+        )
+
+    elif new_status == CampaignStatus.approved:
+        # Notify the campaign owner their campaign was approved.
         await create_notification(
             db=db,
             org_id=org_id,

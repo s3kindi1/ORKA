@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { dailyCounts, cumulative, timeAgo } from "@/lib/format";
-import { canApprove, subscribeNotifications, setToken, clearToken } from "@/lib/api";
+import { canApprove, canApproveCampaign, subscribeNotifications, setToken, clearToken } from "@/lib/api";
 
 const DAY = 86_400_000;
 
@@ -58,6 +58,16 @@ describe("approval gating (test_approval_button_role_gating)", () => {
     expect(canApprove(null)).toBe(false);
     expect(canApprove(undefined)).toBe(false);
   });
+
+  it("campaign approval is stricter: org_admin+ only, never the owner", () => {
+    // Matches backend: org_admin/super_admin only, and creator can't self-approve.
+    expect(canApproveCampaign("org_admin")).toBe(true);
+    expect(canApproveCampaign("super_admin")).toBe(true);
+    expect(canApproveCampaign("manager")).toBe(false); // manager can submit, not approve
+    expect(canApproveCampaign("finance")).toBe(false);
+    expect(canApproveCampaign("org_admin", { isOwner: true })).toBe(false); // self-approval blocked
+    expect(canApproveCampaign(null)).toBe(false);
+  });
 });
 
 // ── test_sse_fallback_to_polling ──────────────────────────────────────
@@ -89,7 +99,7 @@ describe("SSE subscription fallback (test_sse_fallback_to_polling)", () => {
     const unsubscribe = subscribeNotifications(() => {});
     expect(global.fetch).toHaveBeenCalledTimes(1);
 
-    const [url, init] = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
+    const [url, init] = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0]!;
     expect(String(url)).toContain("/api/v1/notifications/stream");
     expect(String(url)).not.toContain("token="); // token must not leak into the URL
     expect((init as RequestInit).headers).toMatchObject({
