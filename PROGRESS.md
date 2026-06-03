@@ -294,6 +294,12 @@ All 4 phases built **and every backend now has a frontend** — the 4 previously
 - RBAC verified: integrations connect/delete = `org_admin`; social topic/competitor create = `analyst`+; dashboard mutations owner-gated. Calendar create is open to any member by design (collaborative team calendar).
 - **Fixed (real leak):** `list_dashboards` / `get_dashboard` ignored visibility — a same-org non-owner could read another user's **private** dashboard (and its widgets via the new endpoint) by ID. Now filtered + `get_dashboard_for_read` enforces private→owner/super_admin, returning 404 (no existence leak).
 
+### Phase 4 production groundwork (built locally, NOT deployed)
+- **Backups + tested restore** (`d2c613d`): `scripts/backup.sh` (URL-normalised, container pg_dump), `scripts/restore.sh` (safety-snapshot + confirm), `scripts/test-restore.sh` (dump → restore into disposable DB → verify 9-table row counts → drop). **Tested-restore PASSED live** — closes the §8 "tested restore" criterion.
+- **Terraform** (`4265e61`): full GCP IaC in `infra/terraform/` — VPC + private services access + VPC connector; Cloud SQL PG16 (private IP, backups + 7-day PITR); Memorystore Redis; Secret Manager (containers + TF-managed DB password/DATABASE_URL/REDIS_URL, human secrets out-of-band); private GCS + Artifact Registry; per-service SAs with per-secret access; Cloud Run api/web/worker. **Not validated/applied** (no local terraform) — README mandates fmt/validate/plan + human apply.
+- **Deploy workflow** (`05d7c35`): `.github/workflows/deploy.yml` — `workflow_dispatch` only, "deploy" confirm + GitHub Environment gate, WIF auth (no keys), build/push/Trivy-scan/migrate(one-off job)/deploy/health-check.
+- **Still outstanding for Phase 4 done:** actually run `terraform plan/apply` against a real GCP project, populate secrets, first deploy + verify, and a pen-test pass. All human-gated.
+
 ### Known gaps / follow-ups
 - Dashboards: free drag-drop/resize (react-grid-layout) + live widget data (currently sample previews); widget config editor.
 - Calendar: no assign-to-teammate, no drag-to-move/resize, month-view only, not on the Dashboard.
