@@ -8,7 +8,8 @@
 
 **New Phase 1 (Spaces plan) progress:**
 - ✅ **Spaces foundation** (`73be76c`, `a8cbd3c`) — `spaces`, `space_members`, `space_budgets`, `budget_allocations` (migration 0020, RLS, tested downgrade); space-level access control; budget over-allocation guard; org budget-overview. Frontend: `/spaces` list + budget overview, `/spaces/[id]` detail (members + budget + allocations). Verified live.
-- ⏳ **Remaining Phase 1:** wire campaigns + media-plans to `space_id`; space-centric dashboard (§M4, org/space overview + admin roster); department/org budget tables (§M3 full hierarchy); influencer↔media-plan linking (§M6); space member invite UI (needs an org-user picker).
+- ✅ **Campaigns + media-plans linked to spaces** (`9de399e`) — additive nullable `space_id` (migration 0021, tested downgrade); create accepts space_id, list supports `?space_id=` filter; campaign create modal has a Space selector; space detail page shows its Campaigns + Media Plans. Verified live.
+- ⏳ **Remaining Phase 1:** space-centric dashboard (§M4, org/space overview + admin roster); department/org budget tables (§M3 full hierarchy + utilization heatmap); influencer↔media-plan linking (§M6); space member invite UI (needs an org-user picker); space-membership enforcement on campaign view/edit (currently org-role gated).
 
 **Carried over (built under the old plan; new plan defers these to Phase 2+, kept intact):** real-time dashboard, event-driven notifications + preferences, analytics/report exports, media-plan Gantt + team calendar, Integrations, Social Intelligence, Onboarding, Custom Dashboards builder, AI gateway (+ Gemini/OpenAI-compatible provider).
 
