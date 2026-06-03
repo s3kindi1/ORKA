@@ -1,3 +1,7 @@
+/* SF Pro (Apple system font) as a web font so it loads in any browser, not
+   only where it's installed locally. Must precede the @tailwind directives. */
+@import url("https://fonts.cdnfonts.com/css/sf-pro-display");
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -6,8 +10,8 @@
   * { box-sizing: border-box; }
 
   html {
-    /* SF Pro on Apple platforms, graceful fallbacks elsewhere */
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    /* SF Pro web font first; -apple-system keeps native SF on Apple devices. */
+    font-family: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont,
       "Inter", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
