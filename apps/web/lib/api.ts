@@ -629,6 +629,114 @@ export async function addFlight(
   );
 }
 
+// ── Spaces (§M1b) ─────────────────────────────────────────────────────
+
+export type SpaceVisibility = "private" | "public";
+export type SpaceMemberRole = "viewer" | "contributor" | "manager" | "lead";
+
+export interface Space {
+  id: string;
+  org_id: string;
+  name: string;
+  description: string | null;
+  visibility: SpaceVisibility;
+  parent_space_id: string | null;
+  owner_id: string;
+  created_by: string;
+  archived_at: string | null;
+  created_at: string;
+  member_count: number;
+}
+
+export interface SpaceMember {
+  user_id: string;
+  space_id: string;
+  role: SpaceMemberRole;
+  display_name: string | null;
+  avatar_url: string | null;
+  joined_at: string;
+}
+
+export interface SpaceBudget {
+  id: string;
+  space_id: string;
+  period: "quarterly" | "annual" | "custom";
+  total_amount: string;
+  currency: string;
+  allocated_amount: string;
+  spent_amount: string;
+  status: string;
+}
+
+export interface BudgetAllocation {
+  id: string;
+  space_budget_id: string;
+  category: string;
+  allocated_amount: string;
+  spent_amount: string;
+  notes: string | null;
+}
+
+export interface BudgetOverview {
+  org_total: string;
+  org_allocated: string;
+  org_spent: string;
+  spaces: {
+    space_id: string;
+    name: string;
+    parent_space_id: string | null;
+    total_amount: string;
+    allocated_amount: string;
+    spent_amount: string;
+    utilization_pct: number;
+  }[];
+}
+
+export async function listSpaces(): Promise<Space[]> {
+  return apiFetch<Space[]>("/spaces");
+}
+export async function createSpace(body: {
+  name: string; description?: string; visibility?: SpaceVisibility; parent_space_id?: string;
+}): Promise<Space> {
+  return apiFetch<Space>("/spaces", { method: "POST", body: JSON.stringify(body) });
+}
+export async function getSpace(id: string): Promise<Space> {
+  return apiFetch<Space>(`/spaces/${id}`);
+}
+export async function archiveSpace(id: string): Promise<void> {
+  await apiFetch(`/spaces/${id}`, { method: "DELETE" });
+}
+export async function listSpaceMembers(id: string): Promise<SpaceMember[]> {
+  return apiFetch<SpaceMember[]>(`/spaces/${id}/members`);
+}
+export async function addSpaceMember(id: string, body: {
+  user_id: string; role: SpaceMemberRole; display_name?: string;
+}): Promise<SpaceMember> {
+  return apiFetch<SpaceMember>(`/spaces/${id}/members`, { method: "POST", body: JSON.stringify(body) });
+}
+export async function removeSpaceMember(id: string, userId: string): Promise<void> {
+  await apiFetch(`/spaces/${id}/members/${userId}`, { method: "DELETE" });
+}
+export async function getSpaceBudget(id: string): Promise<SpaceBudget | null> {
+  return apiFetch<SpaceBudget | null>(`/spaces/${id}/budget`);
+}
+export async function createSpaceBudget(id: string, body: {
+  period: "quarterly" | "annual" | "custom"; total_amount: string; currency?: string;
+}): Promise<SpaceBudget> {
+  return apiFetch<SpaceBudget>(`/spaces/${id}/budget`, { method: "POST", body: JSON.stringify(body) });
+}
+export async function listAllocations(id: string): Promise<BudgetAllocation[]> {
+  return apiFetch<BudgetAllocation[]>(`/spaces/${id}/budget/allocations`);
+}
+export async function createAllocation(id: string, body: {
+  category: string; allocated_amount: string; notes?: string;
+}): Promise<BudgetAllocation> {
+  return apiFetch<BudgetAllocation>(`/spaces/${id}/budget/allocations`, { method: "POST", body: JSON.stringify(body) });
+}
+export async function getBudgetOverview(): Promise<BudgetOverview> {
+  return apiFetch<BudgetOverview>("/spaces/budget-overview");
+}
+
 // ── Calendar events (shared team campaign calendar) ───────────────────
 
 export type CalendarEventType =

@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Megaphone, DollarSign, Bell,
-  Users, BarChart3, Calendar, Settings, LogOut, Zap, Plug, Radio, Rocket, LayoutGrid,
+  Users, BarChart3, Calendar, Settings, LogOut, Zap, Plug, Radio, Rocket, LayoutGrid, Boxes,
 } from "lucide-react";
 import { signOut } from "@/lib/api";
 
 const NAV = [
   { label: "Dashboard",     href: "/dashboard",     icon: LayoutDashboard },
+  { label: "Spaces",        href: "/spaces",        icon: Boxes },
   { label: "Campaigns",     href: "/campaigns",     icon: Megaphone },
   { label: "Budgets",       href: "/budgets",       icon: DollarSign },
   { label: "Influencers",   href: "/influencers",   icon: Users },
