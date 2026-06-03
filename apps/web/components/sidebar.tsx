@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Megaphone, DollarSign, Bell,
-  Users, BarChart3, Calendar, Settings, LogOut, Zap, Plug, Radio,
+  Users, BarChart3, Calendar, Settings, LogOut, Zap, Plug, Radio, Rocket,
 } from "lucide-react";
 import { signOut } from "@/lib/api";
 
@@ -18,6 +18,7 @@ const NAV = [
   { label: "Media Plans",   href: "/media-plans",   icon: Calendar },
   { label: "Integrations",  href: "/integrations",  icon: Plug },
   { label: "Notifications", href: "/notifications", icon: Bell },
+  { label: "Getting Started", href: "/onboarding",  icon: Rocket },
   { label: "Settings",      href: "/settings",      icon: Settings },
 ];
 

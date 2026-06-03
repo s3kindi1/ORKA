@@ -671,6 +671,41 @@ export async function deleteCalendarEvent(id: string): Promise<void> {
   await apiFetch(`/calendar-events/${id}`, { method: "DELETE" });
 }
 
+// ── Onboarding (§M2) ──────────────────────────────────────────────────
+
+export type OnboardingStatus = "in_progress" | "completed" | "skipped_all";
+
+export interface OnboardingProgress {
+  user_id: string;
+  checklist_id: string;
+  completed_steps: string[];
+  skipped_steps: string[];
+  current_step: string | null;
+  status: OnboardingStatus;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export async function getOnboarding(): Promise<OnboardingProgress> {
+  return apiFetch<OnboardingProgress>("/onboarding/checklist");
+}
+
+export async function completeOnboardingStep(stepId: string): Promise<OnboardingProgress> {
+  return apiFetch<OnboardingProgress>(`/onboarding/checklist/steps/${stepId}/complete`, { method: "PATCH" });
+}
+
+export async function skipOnboardingStep(stepId: string): Promise<OnboardingProgress> {
+  return apiFetch<OnboardingProgress>(`/onboarding/checklist/steps/${stepId}/skip`, { method: "PATCH" });
+}
+
+export async function skipAllOnboarding(): Promise<OnboardingProgress> {
+  return apiFetch<OnboardingProgress>("/onboarding/checklist/skip-all", { method: "POST" });
+}
+
+export async function seedDemoData(): Promise<{ message: string }> {
+  return apiFetch("/onboarding/demo-data", { method: "POST" });
+}
+
 // ── Social intelligence ───────────────────────────────────────────────
 
 export interface SocialTopic {
