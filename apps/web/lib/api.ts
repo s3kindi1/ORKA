@@ -211,6 +211,35 @@ export async function getMe(): Promise<User> {
   return apiFetch<User>("/users/me");
 }
 
+export async function updateProfile(body: {
+  full_name?: string;
+  job_title?: string;
+  avatar_url?: string;
+}): Promise<User> {
+  return apiFetch<User>("/users/me", { method: "PATCH", body: JSON.stringify(body) });
+}
+
+// ── MFA & password ────────────────────────────────────────────────────
+
+export interface MFAEnroll {
+  secret: string;
+  otpauth_uri: string;
+  qr_code_data_url: string;
+}
+
+export async function enrollMfa(): Promise<MFAEnroll> {
+  return apiFetch<MFAEnroll>("/auth/mfa/enroll", { method: "POST" });
+}
+export async function verifyMfa(code: string): Promise<{ message: string }> {
+  return apiFetch("/auth/mfa/verify", { method: "POST", body: JSON.stringify({ code }) });
+}
+export async function disableMfa(code: string): Promise<{ message: string }> {
+  return apiFetch("/auth/mfa/disable", { method: "POST", body: JSON.stringify({ code }) });
+}
+export async function requestPasswordReset(email: string): Promise<{ message: string }> {
+  return apiFetch("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) });
+}
+
 // ── Organisations ─────────────────────────────────────────────────────
 
 export interface Org {
