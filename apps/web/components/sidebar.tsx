@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Megaphone, DollarSign, Bell,
-  Users, BarChart3, Calendar, Settings, LogOut, Zap, Plug, Radio, Rocket, LayoutGrid, Boxes,
+  Users, BarChart3, Calendar, Settings, LogOut, Zap, Boxes,
 } from "lucide-react";
+// Phase-2+ nav icons (LayoutGrid, Radio, Plug, Rocket) removed while those
+// sections are hidden — re-add when restoring the commented NAV items.
 import { signOut } from "@/lib/api";
 
 const NAV = [
@@ -15,13 +17,15 @@ const NAV = [
   { label: "Budgets",       href: "/budgets",       icon: DollarSign },
   { label: "Influencers",   href: "/influencers",   icon: Users },
   { label: "Analytics",     href: "/analytics",     icon: BarChart3 },
-  { label: "Dashboards",    href: "/dashboards",    icon: LayoutGrid },
-  { label: "Social",        href: "/social",        icon: Radio },
   { label: "Media Plans",   href: "/media-plans",   icon: Calendar },
-  { label: "Integrations",  href: "/integrations",  icon: Plug },
   { label: "Notifications", href: "/notifications", icon: Bell },
-  { label: "Getting Started", href: "/onboarding",  icon: Rocket },
   { label: "Settings",      href: "/settings",      icon: Settings },
+  // ── Hidden for Phase 1 (deferred to Phase 2+ per the Spaces plan). ──
+  // Pages remain built and reachable by direct URL; restore here when ready.
+  // { label: "Dashboards",     href: "/dashboards",   icon: LayoutGrid },
+  // { label: "Social",         href: "/social",       icon: Radio },
+  // { label: "Integrations",   href: "/integrations", icon: Plug },
+  // { label: "Getting Started", href: "/onboarding",  icon: Rocket },
 ];
 
 export function Sidebar() {

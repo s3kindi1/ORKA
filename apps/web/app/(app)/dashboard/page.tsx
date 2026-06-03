@@ -11,7 +11,6 @@ import { dailyCounts, cumulative } from "@/lib/format";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { NotificationsPanel } from "@/components/dashboard/notifications-panel";
 import { RecentCampaigns } from "@/components/dashboard/recent-campaigns";
-import { OnboardingCard } from "@/components/onboarding/checklist";
 
 const card = "rounded-xl border border-gray-200 bg-white shadow-sm";
 const sectionHeader = "flex items-center justify-between border-b border-gray-100 px-5 py-3.5";
@@ -55,9 +54,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Getting-started nudge — hides itself once onboarding is done */}
-      <OnboardingCard />
-
       {/* KPI cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
