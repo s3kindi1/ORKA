@@ -11,11 +11,13 @@ All 4 phases built **and every backend now has a frontend** — the 4 previously
 
 | Phase | Backend | Frontend | Tests | Gate closed? |
 |-------|---------|----------|-------|-------------|
-| 0 — Bootstrap | ✅ | ✅ | ✅ | ⏳ Awaiting manual QA + approval |
-| 1 — Auth & Access | ✅ | ✅ | ✅ | ⏳ Awaiting manual QA + approval |
-| 2 — Core Platform | ✅ | ✅ | ✅ | ⏳ Awaiting manual QA + approval |
-| 3 — Intelligence | ✅ | ✅ | ✅ | ⏳ Awaiting manual QA + approval |
-| 4 — Reporting & Launch | ✅ | ✅ | ✅ | ⏳ Awaiting manual QA + approval |
+| 0 — Bootstrap | ✅ | ✅ | ✅ | ✅ **Done** — approved 2026-06-03 (`phase-0-complete`) |
+| 1 — Auth & Access | ✅ | ✅ | ✅ | ✅ **Done** — approved 2026-06-03 (`phase-1-complete`) |
+| 2 — Core Platform | ✅ | ✅ | ✅ | ✅ **Done** — approved 2026-06-03 (`phase-2-complete`) |
+| 3 — Intelligence | ✅ | ✅ | ✅ | 🔶 Built — pending live-data verification (real integration/AI credentials) |
+| 4 — Reporting & Launch | ✅ | ✅ | ✅ | ⏳ Built — production infra, automated backups + tested restore, and pen-test still outstanding |
+
+> **Gate decisions (2026-06-03):** On the user's instruction to "mark done any phase you know is done," Phases **0, 1, 2** are marked **Done** — automated tests green, security-reviewed, restore points tagged, and verified live this session (health/CI; auth + RBAC + RLS cross-org; campaigns/budgets/notifications). **Phase 3** is fully built and tested but its exit criteria require live external data (≥2 integrations pulling real data, AI summary with a real key) that can't be verified without credentials — so it is *not* claimed done. **Phase 4** is built but its launch scope (Cloud Run, automated backups + tested restore, pen-test) is not done.
 
 ---
 
