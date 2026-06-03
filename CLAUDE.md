@@ -74,542 +74,401 @@ A multi-tenant enterprise SaaS platform for marketing intelligence in the GCC re
 | Background jobs | Celery (or FastAPI background tasks for light work) | Anything > ~200ms or external → Celery |
 | Analytics store | BigQuery | Event + metrics warehouse |
 | AI gateway | Provider-abstraction layer | See §13 (M-AI) |
-| Auth | JWT (RS256) + OAuth2 + SSO (SAML/OIDC) | 15-min access, 7-day refresh |
-| Hosting | Google Cloud Run | Containerised services |
-| Object storage | Google Cloud Storage | Assets, exports (signed URLs only) |
-| Secrets | Google Secret Manager (prod) / gitignored `.env` (local) | No secrets in code or committed files — ever |
-| CI/CD | GitHub Actions → Cloud Run | Lint, typecheck, test, secret-scan, image-scan, build; deploy only on confirmed release |
-| Observability | Cloud Logging + Cloud Monitoring | Structured JSON logs; no PII/secrets in logs |
-| Containerisation | Docker + docker-compose | Whole stack runs via `docker compose up` |
-
-### Repository structure (monorepo)
-
-```
-/apps
-  /web              # Next.js frontend
-  /api              # FastAPI backend
-  /worker           # Celery workers (can share /api image)
-/packages
-  /shared-types     # Shared TS types (generated from OpenAPI)
-  /ui               # Shared UI components
-/infra
-  /terraform        # GCP infra as code
-  /docker           # Dockerfiles (web, api, worker)
-/migrations         # Alembic migrations (each with tested downgrade)
-/backups            # pg_dump snapshots taken before destructive changes (gitignored)
-/qa                 # Manual QA checklists per phase (markdown)
-docker-compose.yml  # Local full-stack dev (web, api, worker, postgres, redis, mail)
-.env.example        # Placeholder names ONLY — never real values
-.gitignore          # Must include .env, /backups, build artifacts
-PROGRESS.md         # Running build log (agent maintains)
-CLAUDE.md           # This file
-```
+| Email | SendGrid or Postmark | Transactional only; templated |
+| Observability | Datadog + structured logging | Traces, metrics, logs; PII redaction on ingest |
 
 ---
 
-## 4. Cross-cutting conventions (apply to every module)
+## 4. Phase 0: Scaffold (✅ completed or assumed in-flight)
+- Git repo + monorepo structure
+- Docker Compose (web + api + postgres + redis)
+- CI skeleton (GitHub Actions)
+- TypeScript, linting, pre-commit hooks
+- API OpenAPI schema generation + client types
+- Deployment skeleton (GCP / AWS / Fly)
 
-### 4.1 API conventions
-- Base path: `/api/v1`. All endpoints return JSON.
-- Error envelope: `{ "error": { "code": "...", "message": "...", "details": {} } }`. Never leak stack traces or secrets to clients.
-- Pagination: cursor-based, `?limit=&cursor=`. Default 25, max 100. **Every list query is bounded** (always a `LIMIT`).
-- All list endpoints support documented filtering via query params.
-- Auth header `Authorization: Bearer <jwt>` on every endpoint except sign-up / sign-in / password reset.
-- FastAPI auto-generates the **OpenAPI 3.1** spec; the shared TS types are generated from it (do not hand-write client types).
-
-### 4.2 Security baselines (every module inherits these)
-- Valid JWT (RS256, 15-min access + 7-day refresh) on all non-public endpoints.
-- Every mutation writes to `audit_logs`: `entity_type, entity_id, action, actor_id, org_id, timestamp, before, after`.
-- Every JSONB config field is validated against a JSON Schema before persistence (prevents injection via config).
-- All exports delivered via **signed URLs (10-min expiry)** — never from a public bucket.
-- All third-party API keys live in Secret Manager; rotated quarterly.
-- **Row-Level Security** at the PostgreSQL layer for every table with an `org_id` column.
-- Rate limiting via Redis: sensible per-endpoint defaults (e.g. 120 req/min/org for search).
-- Passwords: **Argon2id**. Never log PII or tokens. Security headers + strict CSP on the web app.
-
-### 4.3 Secrets & frontend-safety standard (CRITICAL — expanded from §1.6)
-This is the rule set that guarantees **no key/secret/env ever surfaces in the frontend.**
-
-**Boundary rules**
-- The browser receives **only** variables prefixed `NEXT_PUBLIC_`. Therefore: secrets, API keys, DB URLs, service-account JSON, JWT signing keys, and third-party tokens **must never** be prefixed `NEXT_PUBLIC_` and must never be referenced in client components.
-- Client components (`"use client"`) must not import server-only code. Put server-only secrets behind `server-only` import guards and read them only in route handlers / server actions / RSC server code.
-- The frontend **never** calls a third-party API directly with a credential. It calls our backend; the backend injects the secret server-side.
-
-**Storage**
-- Local: secrets in a **gitignored** `.env`. Commit only `.env.example` with **placeholder names, no values**.
-- Prod: **Google Secret Manager**; injected at runtime, never baked into images or committed.
-- `.gitignore` must list `.env`, `.env.*` (except `.env.example`), and `/backups`.
-
-**Automated enforcement (must exist and pass)**
-- **Pre-commit hook** + **CI step** run a secret scanner (e.g. gitleaks / trufflehog). Any hit **fails** the commit/build.
-- A test/CI step builds the web app and **greps the client bundle** (`.next/static`) for secret patterns (high-entropy strings, `PRIVATE`, `SECRET`, known key prefixes). Any match **fails** the build.
-- CI fails if any env var read in client code is not `NEXT_PUBLIC_`-prefixed (lint rule).
-- Logs are scrubbed: a logging middleware redacts `authorization`, `password`, `token`, `secret`, `set-cookie`, and known PII fields.
-
-### 4.4 Algorithmic & performance standards (NEW)
-Write code that meets the acceptance-criteria latencies by design, not by luck.
-
-- **State the complexity** of any non-trivial algorithm in a docstring; prefer the lowest practical Big-O. No accidental O(n²) over request-sized data.
-- **No N+1 queries.** Use eager loading / `selectinload` / explicit joins / batched `IN` queries. Add an integration test that asserts query counts on list endpoints.
-- **Index every** foreign key and every column used in `WHERE`, `ORDER BY`, or `JOIN`. For text search at scale (e.g. influencer search **AC-INF-01: < 1s over 100k rows**) use a GIN/trigram index or a dedicated search path — do not `ILIKE` scan.
-- **Cache** expensive reads in Redis with explicit TTL **and** explicit invalidation on write. Dashboard widgets (**AC-DSH-02: < 2s**) read pre-aggregated/cached data, not raw scans.
-- **Idempotency:** mutating endpoints that can be retried accept an `Idempotency-Key`; replays return the original result, not a duplicate.
-- **Offload** anything slow or external (fake-follower scoring, exports, syncs) to Celery; return `202` + a job/status resource. Never block a request thread on a third-party call.
-- **Bounded everything:** pagination on every list; streaming/chunking for large exports; backpressure on SSE; debounce/throttle expensive client triggers.
-- **Set-based SQL**, not row-by-row loops, for bulk operations. Use DB constraints (uniqueness, FK, checks) as the source of truth, not application-only checks.
-- **Concurrency safety:** use transactions and appropriate locking for budget allocation / approval flows so two requests can't both "spend" the same remaining budget.
-
-### 4.5 Coding conventions
-- Backend: `ruff` + `black` + `mypy` (strict). Frontend: `eslint` + `prettier` + **strict TS**.
-- **Conventional Commits.** One module per feature branch. Feature-flag incomplete work.
-- Every endpoint has: a Pydantic request/response model, a service-layer function, and tests.
-- **No business logic in route handlers** — it lives in the service layer.
-
-### 4.6 Roles (RBAC) — base set
-`super_admin` (platform), `org_admin`, `manager`, `analyst`, `finance`, `viewer`.
-Permissions are checked in a **central dependency**; never inline ad-hoc role checks.
+**→ Phase 0 is gate-passed; proceed to Phase 1 upon approval.**
 
 ---
 
-## 5. Local environment — Docker-first (NEW)
+## 5. Phase 1: Core Identity, Spaces, Budget & Dashboard Overview
 
-**Hard requirement:** `git clone` → `cp .env.example .env` (fill local placeholders) → `docker compose up` brings up the full stack. No host-installed Postgres/Redis/Python/Node assumptions.
+**Scope: Authentication, workspaces-as-spaces, hierarchical budget management, interactive dashboard as org overview, media plan foundations, team member visibility.**
 
-`docker-compose.yml` services:
-- `web` — Next.js (dev server with hot reload; prod build verified separately).
-- `api` — FastAPI (uvicorn, `--reload` in dev) with a healthcheck on `/api/v1/health`.
-- `worker` — Celery worker (shares the api image).
-- `db` — `postgres:16` with a named volume; init script enables required extensions (`citext`, `pgcrypto`, `pg_trgm`).
-- `redis` — `redis:7`.
-- `mail` — Mailhog (or equivalent) so emails/invites are testable locally without sending real mail.
-- *(optional)* `adminer` for DB inspection in dev only.
+**Out of scope (deferred to Phase 2+):**
+- Integrations (Google Ads, Meta, etc.) — blocked
+- Notifications & In-App Alerts — blocked
+- Social Intelligence & Sentiment — blocked
+- Advanced AI Insights — blocked
+- Competitor Intelligence — blocked
 
-Docker standards:
-- **Multi-stage** Dockerfiles (builder → slim runtime). **Pin** base image digests. Run as a **non-root** user. Add `HEALTHCHECK`s. Maintain `.dockerignore` (exclude `.env`, `.git`, `node_modules`, `.next`, `__pycache__`, `/backups`).
-- Production images are built **in CI**, scanned (e.g. Trivy), and **pushed/deployed only on a confirmed release** (per §1.2).
-- Tag images per phase (`api:phase-1`, `web:phase-1`) as part of each restore point (§9).
-- Tests run inside containers (`docker compose run --rm api pytest`, `docker compose run --rm web pnpm test`) so local == CI.
+### §M1. Authentication & Workspaces  (Phase 1)
 
----
+Foundational: user identity, role-based access, and org/space management.
 
-## 6. Multi-tenancy & data isolation
+**User stories** — sign up with email (Must); sign in / sign out / session persistence (Must); MFA (TOTP) optional setup post-signup (Must); OAuth2 (Google, Microsoft, Apple) (Must); invite users to org via email + role (Must); user can belong to ≤N orgs (Must); view & manage my orgs (Must); switch between orgs (Must); soft-delete org on request (Should); audit org membership changes (Must for admin); super_admin role for platform (Should).
 
-- Every tenant-owned row has `org_id UUID NOT NULL REFERENCES organizations(id)`.
-- Enable Postgres RLS on those tables; policy: `org_id = current_setting('app.current_org')::uuid`.
-- The API sets `app.current_org` per request from the authenticated user's active org.
-- Cross-org reads return **empty sets**, never errors that leak existence.
-- `super_admin` bypass is **explicit and audited**.
-- **Every phase's security review re-verifies isolation** with an automated cross-org test (Org A cannot read/receive Org B data).
+**Data model** — **users** `id PK, email UNIQUE NOT NULL, password_hash, mfa_secret, mfa_enabled, created_at, updated_at, is_active`; **organisations** `id PK, name, slug UNIQUE, owner_id FK, plan ENUM(free|pro|enterprise), max_users INT, created_at, updated_at, deleted_at NULLABLE`; **org_members** `user_id FK, org_id FK, role ENUM(member|manager|admin|finance|viewer), joined_at, invited_by FK NULLABLE, invited_at NULLABLE, metadata JSONB`; **teams** `id PK, org_id FK, name, description, created_by FK, created_at, updated_at`; **team_members** `user_id FK, team_id FK, role ENUM(member|lead), joined_at`.
 
----
+**API** — `POST /auth/signup`, `POST /auth/signin`, `POST /auth/refresh`, `POST /auth/mfa/setup`, `POST /auth/mfa/verify`, `POST /auth/oauth/callback`, `GET /me`, `PATCH /me`, `DELETE /me`, `GET /organisations`, `POST /organisations`, `GET /organisations/:id`, `PATCH /organisations/:id`, `POST /organisations/:id/invite`, `GET /organisations/:id/members`, `PATCH /organisations/:id/members/:uid`, `DELETE /organisations/:id/members/:uid`, `POST /organisations/:id/teams`, `GET /organisations/:id/teams`, `PATCH /organisations/:id/teams/:tid`, `DELETE /organisations/:id/teams/:tid`.
 
-## 7. Testing strategy — automated **and** manual at every phase (NEW)
+**UI** — Sign-up form (email, password, opt. company); Sign-in form + MFA input; OAuth button row; Workspace picker (my orgs + "Create new" or "Request invite"); Team switcher sidebar.
 
-Both layers are mandatory before a phase gate. Automated tests prove it works repeatably; the manual checklist is **your** human verification before you approve.
+**Acceptance criteria** — signup → verify email → auto-login < 3s; MFA prompt appears pre-set, optional to skip; OAuth token never hits frontend unencrypted; invite creates pending member, email < 60s; role change by admin audited; switch org preserves user's query state (e.g. active campaign filter); org deletion soft; user can delete their account + cascade purge within 90 days.
 
-### 7.1 Automated (runs in CI and via `docker compose`)
-- **Unit** — service-layer logic, pure functions, algorithms (assert complexity-sensitive behaviour where relevant).
-- **Integration** — API + real Postgres (in a container) with RLS active; assert query counts (no N+1); assert tenant isolation.
-- **Contract** — responses validate against the generated OpenAPI 3.1 schema.
-- **E2E** — Playwright for the phase's critical user flows.
-- **Security** — authZ matrix per role, cross-org isolation, secret-scan, client-bundle secret grep, rate-limit behaviour.
-- **Performance smoke** — assert the phase's latency ACs (e.g. search < 1s, widget < 2s) against seeded volume.
-- **Coverage gate:** service layer ≥ 80%; every acceptance criterion has ≥1 mapped test (traceability table in the phase report).
+**Security** — passwords ≥12 char, bcrypt cost ≥12; MFA codes single-use, 30s window, backed up; OAuth state verified + PKCE; JWT in httpOnly cookies, 15min expiry, refresh token 7d; no session tokens in URLs; audit log for role changes, invites, logins; CORS scoped to origin.
 
-### 7.2 Manual (a written checklist I execute by hand)
-- Each phase ships a `/qa/phase-<n>.md` checklist: numbered click-through steps with **expected result** and **pass/fail** boxes, covering every user-observable acceptance criterion plus exploratory edge cases.
-- I run it against the Docker stack. **A phase does not pass its gate until the automated suite is green AND I have ticked the manual checklist AND the security review is clean AND the restore point is tagged AND I have approved.**
+**Test cases** — signup email taken → 400; MFA setup + verify → enabled; OAuth state mismatch → 403; invite non-member → email in <60s; pending invite survives logout/login; role → manager allows team create; switch org → user still sees their teams (not other org's).
 
 ---
 
-## 8. Restore points & rollback runbook (NEW)
+### §M1b. Spaces (Phase 1 — NEW)
 
-**Creating a restore point (end of every phase):**
-1. Ensure working tree clean, all tests green.
-2. Commit: `chore(release): phase <n> complete`.
-3. Annotated tag: `git tag -a phase-<n>-complete -m "..."` (local only; not pushed unless I confirm).
-4. Tag Docker images: `api:phase-<n>`, `web:phase-<n>`.
-5. Record the current Alembic head revision in the phase report.
+Hierarchical budget & workspace structure replacing simple "dashboards". Spaces are containers for campaigns, budgets, team members, and media plans.
 
-**Before any destructive DB change:**
-1. `pg_dump` → `./backups/<timestamp>-pre-<change>.sql`.
-2. Verify the migration's `downgrade()` is implemented and tested (apply → downgrade → re-apply in a throwaway container).
-3. Ask me to confirm the destructive change before applying it.
+**User stories** — create a space (private or public) within an org (Must); invite team members to a space (Must); see all team members in a space with roles and avatars (Must); view space-level budget allocation (Must); budget drill-down: org total → department → space (Must); each space has a linked media plan (Must); private spaces visible only to members (Must); public spaces visible org-wide (Should); space access control via roles (Must); admin see all spaces + team assignments in one view (Must); archive/soft-delete space (Should).
 
-**Rolling back a phase (procedure):**
-1. **Code:** `git checkout phase-<n-1>-complete` (or `git revert` the offending commits — prefer revert over reset once anything is shared).
-2. **Schema:** `alembic downgrade <previous-head>`; if data was destroyed, restore from the matching `./backups/*.sql`.
-3. **Runtime:** redeploy / run the previous tagged images (`api:phase-<n-1>`, `web:phase-<n-1>`).
-4. Verify with that phase's `/qa` checklist, then note the rollback in `PROGRESS.md`.
+**Data model** — **spaces** `id PK, org_id FK, name, description, visibility ENUM(private|public), parent_space_id FK NULLABLE (hierarchical), owner_id FK, created_by FK, created_at, updated_at, archived_at NULLABLE`; **space_members** `user_id FK, space_id FK, role ENUM(viewer|contributor|manager|lead), joined_at, invited_by FK NULLABLE, avatar_url TEXT, display_name TEXT`; **space_budgets** `id PK, space_id FK, period ENUM(quarterly|annual|custom), total_amount DECIMAL(14,2), currency CHAR(3), allocated_amount DECIMAL(14,2), spent_amount DECIMAL(12,2) DEFAULT 0, status ENUM(draft|approved|active|closed), approved_by FK NULLABLE, approved_at, created_at, updated_at`; **budget_allocations** `id PK, space_budget_id FK, category VARCHAR(64) (e.g., "paid_media", "content", "influencer"), allocated_amount DECIMAL(12,2), spent_amount DECIMAL(12,2) DEFAULT 0, notes TEXT`.
 
----
+**API** — `GET /organisations/:org_id/spaces`, `POST /organisations/:org_id/spaces`, `GET /organisations/:org_id/spaces/:space_id`, `PATCH /organisations/:org_id/spaces/:space_id`, `DELETE /organisations/:org_id/spaces/:space_id` (soft), `POST /organisations/:org_id/spaces/:space_id/members`, `GET /organisations/:org_id/spaces/:space_id/members`, `PATCH /organisations/:org_id/spaces/:space_id/members/:uid`, `DELETE /organisations/:org_id/spaces/:space_id/members/:uid`, `GET /organisations/:org_id/spaces/:space_id/budget`, `POST /organisations/:org_id/spaces/:space_id/budget`, `PATCH /organisations/:org_id/spaces/:space_id/budget/:bid`, `GET /organisations/:org_id/spaces/:space_id/budget/allocations`, `POST /organisations/:org_id/spaces/:space_id/budget/allocations`, `GET /organisations/:org_id/budget/overview` (hierarchical org → department → space view), `GET /organisations/:org_id/admin/team-roster` (admin view with all spaces and members).
 
-## 9. Security Review Checklist (run at every phase gate — NEW)
+**UI** — 
+- **Spaces sidebar/nav:** tree view (org total at top, expandable spaces, counts of members/budget)
+- **Space detail page:** members section (grid of member cards with avatar, name, role, invite button), budget card (allocated/spent/remaining with timeline bar), link to media plan
+- **Budget overview dashboard:** org level at top (total budget, allocated, remaining, %) → expandable by department → by space (drilldown view, visual indicators)
+- **Admin team roster:** full space grid (name, member count, budget allocated/spent), searchable by member name, filterable by space or role, member-to-space mapping
 
-Record results in the Phase Completion Report. **No High/Critical may remain open to pass the gate.**
+**Acceptance criteria** — space creation < 1s; team member list renders < 500ms for ≤100 members per space; budget hierarchy enforces: space allocated ≤ dept allocated ≤ org total (live validation); private spaces not visible to non-members (API + UI); archived spaces soft-delete + exclude from dashboards; admin view shows all spaces with member counts + budget status; drill-down from org → space budget < 2s; team roster pagination/search handles 500+ members without lag.
 
-- [ ] AuthN correct: protected endpoints reject missing/expired/invalid JWT.
-- [ ] AuthZ correct: role matrix enforced centrally; no inline ad-hoc checks; least privilege.
-- [ ] **Tenant isolation:** automated cross-org test green (Org A cannot read/receive Org B data); `super_admin` bypass audited.
-- [ ] **Secrets:** secret scanner clean (history + working tree); **client bundle grep finds no secrets**; no secret carries `NEXT_PUBLIC_`; `.env` gitignored; only `.env.example` committed.
-- [ ] **Frontend exposure:** no server-only module imported into client code; frontend makes no direct third-party calls with credentials.
-- [ ] Input validation: Pydantic models + JSON-Schema validation on all JSONB config.
-- [ ] Output safety: error envelope leaks no stack traces/secrets; logs scrubbed of PII/tokens.
-- [ ] Audit logging present for every mutation in this phase (before/after, actor, org, time).
-- [ ] Rate limits present on new endpoints; SSE/auth endpoints drop on token expiry.
-- [ ] Storage: no public buckets; exports via signed URLs (10-min).
-- [ ] Dependencies: `pip`/`npm` audit + image scan (Trivy) — no High/Critical.
-- [ ] Migrations: additive/non-destructive, or backed by a snapshot + tested downgrade.
+**Security** — RLS by `org_id` + `space_id`; invite creates pending member until accepted; role-based access: viewer only read, contributor can see budget but not approve, manager/lead can approve, admin unrestricted; audit all budget changes; space data never leaks to unauthorized users; admin roster endpoint restricted to admin role.
+
+**Test cases** — create space → appears in sidebar; add member → they can view (if permission); private space → member B can't see; budget over-allocation blocked (live UI error + API 400); org budget = sum of dept budgets = sum of space budgets; archived space hidden from dashboards; admin can see 5 spaces with 20 members total in < 2s; hierarchy: parent space total ≥ sum of child space allocations; team roster renders 200 members with search < 1s.
 
 ---
 
-## 10. Build phases (build in this order; each ends at a gate)
+### §M2. Campaigns (Phase 1)
 
-Workstreams **within** a phase run in parallel; phases are separated by the §1 gate (tests → manual QA → security review → restore point → **my approval**).
+Campaign creation, approval workflow, and linking to spaces.
 
-> **Team/timeline note (senior):** the original 8-week timeline assumed ~7 people. The approval-gated, manually-verified, Docker-first workflow you've asked for is the right way to ship safely, but it is **slower in calendar time** for a small team. Treat the week numbers below as relative sequencing, not commitments; **Phases 0–2 are the realistic MVP** and Phases 3–4 can be a fast-follow if capacity is tight.
+**User stories** — create a campaign linked to a space (Must); draft → pending approval → approved → live states (Must); campaign accessible only to space members (Must); view campaign details (objective, audience, KPIs, start/end dates) (Must); edit draft campaign (Must); approve campaign (manager/finance role) (Must); pause/resume live campaign (Must); archive completed campaign (Should); bulk actions on campaigns (Should).
 
-### Phase 0 — Bootstrap & Guardrails  *(first restore point, before any feature)*
-**Objective:** the repo, the full Docker stack, CI, and all safety rails exist and prove themselves on a trivial endpoint.
+**Data model** — **campaigns** `id PK, space_id FK, org_id FK, title, description, objective ENUM(awareness|consideration|conversion|retention|engagement), target_audience JSONB, kpis JSONB (e.g. {impressions, clicks, conversions}), start_date, end_date, status ENUM(draft|pending_approval|approved|live|paused|archived), budget DECIMAL(12,2) NULLABLE, created_by FK, created_at, approved_by FK NULLABLE, approved_at NULLABLE, updated_at`; **campaign_audits** `id PK, campaign_id FK, action VARCHAR(64), actor_id FK, timestamp, before_state JSONB, after_state JSONB`.
 
-**Scope**
-- Monorepo skeleton (§3). `docker-compose.yml` brings up web + api + worker + db + redis + mail (§5). Multi-stage Dockerfiles, non-root, healthchecks, `.dockerignore`.
-- FastAPI app with `/api/v1/health`; Next.js app with a landing page calling `/health` through the backend.
-- Postgres extensions enabled; Alembic initialised; one trivial migration **with a working downgrade**.
-- Tooling: ruff/black/mypy, eslint/prettier/strict-TS, pre-commit hooks (incl. **secret scanner**), Conventional Commits.
-- CI (GitHub Actions): lint → typecheck → test → **secret-scan** → **client-bundle secret grep** → build images → image scan. **No deploy step is wired to auto-run** (deploys are human-confirmed).
-- `.env.example` (placeholders only), `.gitignore` (incl. `.env`, `/backups`), `PROGRESS.md`, `/qa/phase-0.md`.
+**API** — `GET /spaces/:space_id/campaigns`, `POST /spaces/:space_id/campaigns`, `GET /spaces/:space_id/campaigns/:cid`, `PATCH /spaces/:space_id/campaigns/:cid`, `POST /spaces/:space_id/campaigns/:cid/approve`, `POST /spaces/:space_id/campaigns/:cid/pause`, `POST /spaces/:space_id/campaigns/:cid/archive`, `DELETE /spaces/:space_id/campaigns/:cid` (draft only).
 
-**Docker deliverables:** `docker compose up` runs the whole stack; `docker compose run --rm api pytest` and `... web test` run green inside containers.
+**UI** — Campaign list (filters by status; "New Campaign" button); Campaign detail (header with status badge; edit form for draft; read-only for approved; approve button for pending; pause/resume toggles for live); Linked to space budget (shows allocated budget for campaign); Status indicators with timestamps.
 
-**Automated tests:** health endpoints; CI pipeline green; secret-scan and bundle-grep prove they **fail** on a planted dummy secret (then remove it).
+**Acceptance criteria** — non-approver cannot see approve button; status transition enforced (draft → pending → approved, not draft → live); KPIs persist; archived campaigns excluded from live dashboards; audit log tracks all status changes; campaign dates must fall within space dates (if space has bounds); approver name + timestamp on approval.
 
-**Manual QA (`/qa/phase-0.md`):** clone → copy env → `docker compose up` → web loads → health returns OK → hot reload works → CI is green on a draft commit.
+**Security** — only space members can view/edit; approval by role RBAC (manager/finance); audit all transitions; campaign data RLS by `space_id + org_id`.
 
-**Security review:** §10 checklist (focus: secret scanning works end-to-end, `.env` ignored, no secrets in image layers).
-
-**Restore point:** tag `phase-0-complete`; images `api:phase-0`, `web:phase-0`.
-
-**➜ STOP. Phase Completion Report. Await my approval.**
-
-### Phase 1 — Foundation & Access  (≈ Weeks 1–2)
-**Objective:** tenants sign in securely; RBAC and RLS are real and tested.
-
-**Scope**
-- **Auth & Access:** sign up, sign in, forgot/reset password, magic link, Google/Microsoft/LinkedIn OAuth, MFA (enroll + enforce), session & device management, login history, SSO (SAML/OIDC), RBAC, permissions matrix.
-- **User Management:** profile, avatar, job title, department, teams, invite users (single-use, expiring links), suspend/delete, audit logs.
-- **Organization Management:** multi-tenant orgs, departments, business units, brands, subsidiaries.
-- **Onboarding scaffolding:** create the `onboarding_checklists` / progress tables now (full UX lands in Phase 4 — §13 M2).
-
-**Exit criteria (become tests + QA):** sign up + ≥1 OAuth provider works; MFA enrolls and is enforced; a user belongs to an org with a role and RBAC blocks unauthorised actions; **RLS verified — Org A cannot read Org B**; CI is green.
-
-**Automated tests:** auth flows (incl. MFA + refresh rotation), RBAC matrix per role, **cross-org RLS isolation**, session revocation on logout/expiry, invite expiry/single-use.
-
-**Manual QA (`/qa/phase-1.md`):** full sign-up → OAuth → MFA enroll → login challenge → invite a teammate → second user logs in and is correctly scoped → attempt a forbidden action (blocked) → attempt to view another org's data (empty).
-
-**Security review:** §10 (focus: token handling, MFA enforcement, Argon2id, RLS, invite-link hygiene, no secrets to client).
-
-**Restore point:** tag `phase-1-complete`; images `api/web:phase-1`. (Take a pre-migration `pg_dump` if any later change is destructive.)
-
-**➜ STOP. Report. Await my approval.**
-
-### Phase 2 — Core Platform  (≈ Weeks 3–4)
-**Objective:** the day-to-day working surface — settings, campaigns, budgets, real-time notifications.
-
-**Scope**
-- **Settings:** general, branding, theme, language, timezone, notifications, email prefs, security settings, API keys, integrations config, billing settings.
-- **Campaign Management:** creation, approval, assets, timeline, budget link, reports.
-- **Budget Module:** allocation, approval, tracking, cost centers, vendor costs, forecasting. *(Use transactional locking so concurrent allocations can't overspend — §6.4.)*
-- **Notification Centre (§13 M3):** in-app bell, feed, preferences, real-time via SSE (30s polling fallback), broadcasts.
-
-**Exit criteria (become tests + QA):** create campaign → submit → approver approves; budget allocated and tracked vs actuals with overspend warning; org settings persist and apply; real-time in-app notification appears **< 3s** of a triggering event.
-
-**Automated tests:** campaign approval state machine; budget over-allocation blocked + concurrency-safe; settings persistence; notification fan-out + SSE delivery + cross-org isolation; budget-80% alert fires.
-
-**Manual QA (`/qa/phase-2.md`):** create + approve a campaign; allocate budget and push it past a threshold (warning appears); change branding/timezone (applies); trigger a notification and watch the bell update live; toggle a notification category off (suppressed).
-
-**Security review:** §10 (focus: approval authZ + audit, SSE auth drop on expiry, no PII in notification body, budget concurrency, settings injection via JSONB schema validation).
-
-**Restore point:** tag `phase-2-complete`; images `api/web:phase-2`.
-
-**➜ STOP. Report. Await my approval.** *(End of realistic MVP for a small team.)*
-
-### Phase 3 — Intelligence & Integrations  (≈ Weeks 5–6)
-**Objective:** the differentiating value — AI, social/competitor intel, live external data.
-
-**Scope**
-- **AI Layer (§13 M-AI):** summaries, recommendations, report writer, chat assistant, forecasting, trend detection — behind a provider-abstraction gateway; key in Secret Manager only.
-- **Social Intelligence:** social listening, sentiment, topic detection, crisis detection, share of voice, **influencer intelligence (§13 M1)**.
-- **Competitor Intelligence:** profiles, campaign monitoring, benchmarking, market positioning.
-- **Integrations:** GA4, Google Ads, Meta Ads, LinkedIn Ads, TikTok Ads, X, YouTube, CRM, ERP, webhook system. *(Secrets server-side; frontend never holds provider tokens — §6.3.)*
-
-**Exit criteria (become tests + QA):** ≥2 integrations (e.g. GA4 + Meta) pull live data into a campaign; AI generates a campaign summary + ≥1 recommendation (labelled AI-generated, with confidence); social listening surfaces sentiment + share-of-voice for a tracked brand.
-
-**Automated tests:** integration auth + sync jobs (mocked providers in CI); AI gateway request/label/confidence handling + rate limits; influencer search **< 1s over 100k seeded rows** (index-backed); sync accuracy within stated tolerances; cross-org isolation on all new tables.
-
-**Manual QA (`/qa/phase-3.md`):** connect two integrations; confirm data lands on a campaign; generate an AI summary (check the "AI-generated" label); run an influencer search and a side-by-side compare; verify a crisis-sentiment notification reaches the bell.
-
-**Security review:** §10 (focus: third-party token storage in Secret Manager, **no provider key in the client**, AI prompt/PII handling, signed-URL exports, rate limits on AI/search, audit on blocklist/approval).
-
-**Restore point:** tag `phase-3-complete`; images `api/web:phase-3`.
-
-**➜ STOP. Report. Await my approval.**
-
-### Phase 4 — Reporting, Hardening & Launch  (≈ Weeks 7–8)
-**Objective:** make it shippable — reporting, dashboards, onboarding, production infra, full hardening.
-
-**Scope**
-- **Reporting:** PDF / PPT / Excel export, scheduled reports, **custom dashboards (§13 M4)**.
-- **Onboarding (§13 M2):** setup wizard, checklist widget, coach marks, demo data (labelled, excluded from analytics).
-- **Media Planning (§13 M5):** media plans, channel mix, flights, Gantt, vendor exports.
-- **DevOps:** staging + production on Cloud Run, CI/CD (deploy step is **human-confirmed**), **automated backups + a tested restore**, DR, monitoring, structured logging.
-- **Hardening:** encryption at rest/in transit, complete audit trails, SOC2/ISO27001 *readiness*, a penetration-test pass.
-
-**Exit criteria (become tests + QA):** users export PDF/PPT/Excel and build a custom dashboard; security review passes with audit trails complete and data encrypted; production provisioned with **automated backups and a successfully tested restore**; onboarding guides a new user; pilot org soft-launch completed.
-
-**Automated tests:** export rendering (PDF pixel-accurate, PNG ≥2×, Excel one sheet per channel); dashboard widget data accuracy + auto-refresh; onboarding persistence; **backup → restore** verified in a disposable environment; full regression suite green.
-
-**Manual QA (`/qa/phase-4.md`):** build and export a dashboard; run the onboarding wizard end-to-end (incl. skip + resume); generate each export format; rehearse a restore-from-backup; walk a fresh pilot user through first-run.
-
-**Security review:** §10 **plus** the pen-test findings triaged (no High/Critical open); encryption verified; production secrets confirmed only in Secret Manager; final client-bundle secret grep clean.
-
-**Restore point:** tag `phase-4-complete` / `v1.0.0-rc`; images `api/web:phase-4`.
-
-**➜ STOP. Final report. Await my explicit approval before any production deploy or push.**
+**Test cases** — create draft → edit → submit for approval; approver sees approve button; non-approver doesn't; status→approved → audit log records actor + timestamp; pause live campaign → live_status = paused; list campaigns filtered by status = approved + live only for viewers.
 
 ---
 
-## 11. Phase Completion Report — template (emit at every gate)
+### §M3. Budget Management (Phase 1)
 
-```
-## Phase <n> Completion Report
+Hierarchical budget allocation: org → department/team → space → campaign. Real-time spend tracking against allocation.
 
-### Built
-- <module/feature> — <commit hash> — <notes / deviations>
+**User stories** — set org-level annual/quarterly budget (Must); see budget breakdown by department (Must); allocate to spaces (Must); sub-allocate within space (e.g., paid_media, content, influencer) (Must); track spend in real time against allocation (Must); budget utilization alerts (Should); approver role can lock budget (Must); historical budget tracking (Should); budget vs spend comparison (Must); finance role has read-only access (Must); budget utilization heatmap (color-coded by % used) (Must).
 
-### Automated tests
-- Suites run: unit / integration / contract / e2e / security / perf
-- Result: <pass/fail counts>  Coverage (service layer): <%>
-- Acceptance-criteria traceability:
-  | AC ID | Test(s) | Status |
-- Perf ACs: <e.g. influencer search 0.7s @100k — PASS>
-- No-N+1 checks: <result>
+**Data model** — **org_budgets** `id PK, org_id FK, period VARCHAR(64) (e.g., 'Q1 2024', 'FY 2024'), total_amount DECIMAL(14,2), currency CHAR(3), status ENUM(draft|approved|active|closed), approved_by FK NULLABLE, approved_at, created_at, updated_at`; **department_budgets** (alias: team budget within org) `id PK, org_budget_id FK, team_id FK NULLABLE, name, allocated_amount DECIMAL(12,2), spent_amount DECIMAL(12,2) DEFAULT 0, status ENUM(active|archived)`; **space_budgets** (see §M1b); **campaign_budgets** `campaign_id FK, allocated_amount DECIMAL(12,2), spent_amount DECIMAL(12,2) DEFAULT 0`; **budget_transactions** `id PK, space_id FK NULLABLE, campaign_id FK NULLABLE, type ENUM(allocation|spend|adjustment), amount DECIMAL(12,2), actor_id FK, timestamp, note TEXT`.
 
-### Manual QA
-- Checklist: /qa/phase-<n>.md  (please run and tick)
+**API** — (see §M1b for Spaces endpoints); + `GET /organisations/:org_id/budget/overview`, `POST /organisations/:org_id/budget`, `PATCH /organisations/:org_id/budget/:bid`, `GET /organisations/:org_id/budget/transactions`, `POST /organisations/:org_id/budget/lock` (admin/finance only), `GET /organisations/:org_id/budget/forecast` (projected spend), `GET /organisations/:org_id/budget/utilization` (heatmap data).
 
-### Security review (§10)
-- Findings: <none / list with severity + fix>
-- Secret scan: clean  | Client-bundle grep: clean | RLS cross-org: PASS
+**UI** — 
+- **Budget overview dashboard:** org total at top (donut/bar: allocated vs available, remaining % in prominent font); expandable tree: org → teams/departments → spaces → campaigns; each row shows allocated, spent, remaining, % utilization (color-coded: red >80%, yellow 60-80%, green <60%)
+- **Budget form:** input total, period selector, approval workflow, lock toggle (admin only)
+- **Utilization heatmap:** grid view of spaces with color intensity based on % used; hover for details (allocated, spent, remaining)
+- **History panel:** past 10 transactions, date range filter, export button
+
+**Acceptance criteria** — budget tree loads < 2s for 100+ nodes; allocated ≤ parent budget (live validation); spend sync from integrations or manual entry < 1h lag; utilization color-coding matches criteria (red >80%, yellow 60-80%, green <60%); finance can export budget sheet (Excel); budget lock prevents edits by non-admins; historical data retained ≥2 years; heatmap renders 50+ spaces with color coding, interactive drill-down.
+
+**Security** — RLS by `org_id`; finance role read-only; manager/admin can allocate; approval required to lock; audit all budget changes; no accidental over-allocation (API enforces); locked budget prevents unauthorized edits.
+
+**Test cases** — allocate to space > org total → API 400; lock budget → non-admin edit blocked; spend syncs within 1h; filter transactions by date → correct subset; export → valid Excel with all cols; tree expand/collapse → state persists; utilization >80% → red indicator; heatmap color matches utilization %; drill-down preserves date filters.
+
+---
+
+### §M4. Interactive Dashboard Overview (Phase 1 — REVISED)
+
+The dashboard is the org/space overview page. It is **not** a custom widget builder in Phase 1 (moved to Phase 4). Instead, it is a fixed-layout, data-driven overview with real-time links to spaces, campaigns, budgets, and media plans.
+
+**User stories** — on login, see org-level dashboard (Must); dashboard shows: org budget status, active campaigns, spaces overview (members, budget utilization), media plans in flight, key KPIs (Must); click space card to drill into space dashboard (Must); space dashboard shows: space budget, campaigns in space, team members with avatars/roles, linked media plan status (Must); admin can see all spaces + team members org-wide with a team roster view + admin analytics (Must); dashboard auto-refreshes every 30s or on manual click (Should); dashboard KPIs linked to data sources (budget, campaigns, media plans) (Must); export dashboard snapshot as PDF (Should); no custom widget builder in Phase 1 (deferred to Phase 4).
+
+**Data model** — No new tables; dashboard aggregates from **spaces**, **space_budgets**, **campaigns**, **space_members**, **media_plans** (see §M5). Dashboard state (e.g., selected space, refresh interval) stored client-side (localStorage or React context, not DB).
+
+**API** — `GET /organisations/:org_id/dashboard` (returns org overview: spaces, budget status, active campaigns, media plans), `GET /organisations/:org_id/spaces/:space_id/dashboard` (returns space overview: members, budget, campaigns, linked media plan), `GET /organisations/:org_id/dashboard/admin` (admin roster + analytics: all spaces, member list, roles, budget allocation breakdown).
+
+**UI** — 
+- **Org dashboard (landing page after login):**
+  - Top card: org budget (allocated/spent/remaining with %; donut chart showing utilization; color-coded: red >80%, yellow 60-80%, green <60%)
+  - Card grid below:
+    - "Active Spaces" (count, grid of member avatars up to 5, "View all" link)
+    - "In-Flight Campaigns" (count, status breakdown pie chart: approved, live, paused)
+    - "Media Plans" (count, status breakdown: draft, approved, live, completed)
+  - Quick-link buttons to each section
+  - Auto-refresh indicator (30s countdown visible)
+
+- **Space dashboard:**
+  - Space name + members (grid of avatars + names + roles, max 8 shown, "View all" link)
+  - Space budget card (allocated, spent, remaining, timeline bar with milestone markers)
+  - Linked media plan card (if exists: title, status badge, channel mix donut, budget, "View plan" link)
+  - Campaigns in space (table: name, status badge, dates, assigned user)
+
+- **Admin view:**
+  - Full org roster (tree: spaces → members, searchable by name, filterable by role/space)
+  - Admin analytics: top 5 spaces by spend, budget utilization heatmap (grid of spaces), member distribution chart
+  - Admin can click any member to see their space assignments + role
+
+**Acceptance criteria** — org dashboard loads < 2s; space dashboard loads < 1.5s; member avatars/names/roles accurate & current (pulled from profile on login); budget donut matches budget service data within ±$1; auto-refresh within ±10s of set interval; PDF export includes all visible cards, legible fonts, < 5MB; drill from org dashboard to space dashboard < 500ms; admin roster renders 200+ members without lag; heatmap color intensity matches utilization %.
+
+**Security** — org dashboard visible only to org members (RLS + auth check); space dashboard visible only to space members; admin view (roster + analytics) restricted to admin role; no PII beyond name/email in exports; dashboard API responses filtered by `org_id + user_role`; audit admin analytics access.
+
+**Test cases** — login → org dashboard renders in < 2s; space budget = sum of campaign budgets in space; member avatars match profile photos; admin view shows spaces A, B, C with correct member counts; PDF snapshot includes all visible data + is < 5MB; refresh every 30s updates numbers within ±10s; click "View all spaces" → space list page; click member card → space assignment details; heatmap grid color-coded: red >80%, yellow 60-80%, green <60%.
+
+---
+
+### §M5. Media Planning (Phase 1 — FOUNDATIONS)
+
+Create media plans linked to spaces/campaigns. Phase 1 covers: plan creation, channel allocation, flight scheduling, link to dashboard and influencer page. Advanced AI recommendations and real-time spend sync deferred to Phase 2+.
+
+**User stories** — create a media plan linked to a space or campaign (Must); allocate budget across channels (Google, Meta, TikTok, LinkedIn, YouTube, etc.) with visual mix (Must); create flights per channel (dates, budget, placement) (Must); Gantt calendar showing flight timeline across channels (Must); link media plan to dashboard (visible in space overview and org dashboard) (Must); link to influencer page (show which influencers align with plan objectives) (Should); export plan as Excel/PDF for vendors (Must); media plan status (draft/approved/live/completed) (Must); approval workflow (manager/approver role) (Must); track plan progress vs budget (Must).
+
+**Data model** — **media_plans** `id PK, org_id FK, space_id FK NULLABLE, campaign_id FK NULLABLE, title, objective ENUM(awareness|consideration|conversion|retention), total_budget DECIMAL(14,2), currency CHAR(3), start_date, end_date, status ENUM(draft|pending_approval|approved|live|completed), approved_by FK NULLABLE, approved_at, created_by FK, created_at, updated_at`; **media_plan_channels** `id PK, plan_id FK, channel ENUM(google_search|google_display|meta|tiktok|linkedin|youtube|ooh|print|tv|radio|other), allocated_budget DECIMAL(14,2), objective_kpis JSONB (e.g., {target_reach, target_cpc, target_impressions}), notes TEXT`; **media_flights** `id PK, channel_id FK, title, placement_type VARCHAR(64), start_date, end_date, budget DECIMAL(12,2), creative_ref TEXT, status ENUM(planned|live|paused|completed)`; **media_plan_influencers** `media_plan_id FK, influencer_id (string, external ref), channel VARCHAR(64), alignment_score DECIMAL(3,2) (e.g., 0.85), added_at`.
+
+**API** — `GET /spaces/:space_id/media-plans`, `POST /spaces/:space_id/media-plans`, `GET /spaces/:space_id/media-plans/:mid`, `PATCH /spaces/:space_id/media-plans/:mid`, `POST /spaces/:space_id/media-plans/:mid/approve`, `POST /spaces/:space_id/media-plans/:mid/channels`, `PATCH /spaces/:space_id/media-plans/:mid/channels/:cid`, `POST /spaces/:space_id/media-plans/:mid/channels/:cid/flights`, `PATCH /spaces/:space_id/media-plans/:mid/flights/:fid`, `GET /spaces/:space_id/media-plans/:mid/calendar` (Gantt), `POST /spaces/:space_id/media-plans/:mid/export`, `POST /spaces/:space_id/media-plans/:mid/influencers/:iid/link`, `DELETE /spaces/:space_id/media-plans/:mid/influencers/:iid`, `GET /spaces/:space_id/media-plans/:mid/influencers`.
+
+**UI** — 
+- **Media plan list:** space view, status filters (draft, pending, approved, live, completed), "New Plan" button
+- **Plan detail:**
+  - Header (status badge, dates, total budget)
+  - Channel allocation table (editable: channel, allocated budget, % of total, KPI targets); "Add channel" button
+  - Gantt calendar (channels as rows, weeks as columns, flight bars color-coded by channel; drill-down to edit flight dates, budget, placement)
+  - Linked campaigns/influencers section (thumbnails or list of influencer references with alignment scores)
+  - Export button (Excel/PDF)
+- **Add channel modal:** channel dropdown, budget input, live remaining budget indicator, validate against plan total
+- **Add flight modal:** flight title, dates validated vs plan + channel, budget input, placement type selector
+
+**Acceptance criteria** — channel budgets cannot exceed plan total (live validation, API 400); flight dates within plan dates (validation); Gantt renders ≤12 channels, ≤90 days without degradation; status→approved requires approver role + audit; Excel export: one sheet per channel + summary sheet (totals, allocations, dates); PDF includes Gantt + summary; approve button visible only to approver role; status transitions: draft → pending_approval → approved → live → completed; influencer link persists; export includes influencer list with alignment scores.
+
+**Security** — RLS by `space_id + org_id`; approval audited; exports via signed URLs (10-min expiry); role-based access: contributor creates/edits, approver approves, finance views budget; media plan data never leaks to non-space members.
+
+**Test cases** — over-allocate to channels → API 400 + UI error; flight dates outside plan → 422; Gantt shows 8 flights across 4 channels, no overlapping labels; approval updates status + audit log; export Excel has correct channel breakdown + influencer list; approve button hidden from non-approvers; space members see linked plans on space dashboard; link influencer → reference appears in plan + in export.
+
+---
+
+### §M6. Influencer Pages - Phase 1 Link (Phase 1 — MINIMAL)
+
+In Phase 1, set up structure for linking influencers to media plans. Full influencer management and profiles deferred to Phase 2+.
+
+**User stories** — media plan can reference influencer list (link, not embedded) (Should); view influencers linked to a media plan (Should); export plan with influencer recommendations + alignment scores (Should); see aligned influencers based on media plan objective (Could).
+
+**Data model** — **media_plan_influencers** (see §M5) `media_plan_id FK, influencer_id (string, external ref), channel VARCHAR(64), alignment_score DECIMAL(3,2), added_at` (link table, no full influencer profile in Phase 1).
+
+**API** — `POST /media-plans/:mid/influencers/:iid/link` (add reference), `DELETE /media-plans/:mid/influencers/:iid` (remove reference), `GET /media-plans/:mid/influencers` (list referenced), `GET /spaces/:space_id/influencers/recommendations?objective=awareness` (stub; recommend influencers based on plan objective, deferred logic to Phase 2).
+
+**UI** — 
+- **Media plan detail:** "Linked Influencers" section (show list of influencer IDs, names if available, channels, alignment scores as % badges; "Add influencer" button; "Remove" links)
+- **Add influencer modal:** influencer ID/search input, channel selector (pre-filled from plan if single-channel), alignment score input (1-100), add button
+- **Export:** include influencer list with alignment scores in PDF/Excel
+
+**Acceptance criteria** — can link plan to external influencer reference; reference persists across sessions; export includes influencer list with scores; alignment score range 0-100 (displayed as %); remove influencer → no longer listed.
+
+**Security** — link/unlink audited; influencer data kept minimal (no PII in Phase 1); media plan visibility controls apply (only space members can see linked influencers).
+
+**Test cases** — add influencer ref to plan → linked influencers list updated; remove ref → no longer listed; export includes influencer list + alignment scores; link persists after logout/login; only space members can see influencer links.
+
+---
+
+## 6. Technology & Quality Standards
+
+### 6.1 API Design
+- RESTful routes, OpenAPI spec auto-generated from FastAPI + Pydantic
+- Paginated responses (limit, offset, total_count, has_next)
+- Errors: consistent JSON `{code, message, details}`
+- No raw SQL; SQLAlchemy only
+- Async all the way (FastAPI)
+- Cache GET routes ≥ 1min where safe (Redis key = route + params hash)
+
+### 6.2 Frontend Standards
+- Next.js App Router, RSCs for non-interactive layouts
+- TanStack Query for server state (cache, refetch, mutations)
+- Tailwind + shadcn/ui components
+- TypeScript strict mode
+- No `any` types; discriminated unions for complex state
+- Shadcn components re-exported from `@/components/ui`
+
+### 6.3 Secrets & Security
+**Frontend code:**
+- Zero secrets in bundled code
+- ENV vars prefixed `NEXT_PUBLIC_` **only for non-sensitive** values (e.g., `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_SENTRY_DSN`)
+- **Never** `NEXT_PUBLIC_API_KEY`, `NEXT_PUBLIC_JWT_SECRET`, `NEXT_PUBLIC_DB_URL`, etc.
+- Server env vars in `process.env.SECRET_NAME` inside Server Actions or API routes, never in client code
+- Pre-commit hook: runs `gitleaks` on all changes; fails if secret pattern detected
+- CI secret scan: greps built bundle (`.next/standalone/server.js`, etc.) for patterns like `api[_-]key`, `secret`, `token` (case-insensitive); fails build if found
+- Environment file: `.env.local` (gitignored) for local dev; `.env.example` lists needed vars (no values)
+
+**Backend secrets:**
+- API keys, DB passwords, JWT secret, OAuth credentials in `.env` (gitignored)
+- In production: Secrets Manager (AWS Secrets Manager / Google Secret Manager) 
+- Never log secrets; mask in error responses
+- Incoming requests validated + rate-limited before processing
+
+### 6.4 Performance & Algorithmic Standards
+- **O(n) rule:** paginated endpoints must be ≤ O(1) per-page; full-table scans ≥ O(n log n) only with pagination limits
+- **List endpoints:** hard limit ≤1000 items per page; default ≤50
+- **Nested endpoints:** ≤3 levels deep (e.g., `/orgs/:id/spaces/:sid/campaigns/:cid/...`)
+- **Query complexity:** no N+1; use `joinedload` or explicit eager-load
+- **Cache busting:** tag-based (e.g., Redis tag `space:{space_id}:*` invalidated on any space update)
+- **Database indices:** all FK, all filter+sort columns, all `org_id` (for RLS)
+
+---
+
+## 7. Role & Permission Matrix (Phase 1)
+
+| Resource | Viewer | Contributor | Manager | Finance | Admin |
+|---|---|---|---|---|---|
+| View org | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Create space | ✗ | ✗ | ✓ | ✗ | ✓ |
+| Invite to space | ✗ | ✗ | ✓ | ✗ | ✓ |
+| View space members | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Create campaign | ✗ | ✓ | ✓ | ✗ | ✓ |
+| Approve campaign | ✗ | ✗ | ✓ | ✓ | ✓ |
+| View budget | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Edit budget | ✗ | ✗ | ✓ | ✗ | ✓ |
+| Approve budget | ✗ | ✗ | ✗ | ✓ | ✓ |
+| Create media plan | ✗ | ✓ | ✓ | ✗ | ✓ |
+| Approve media plan | ✗ | ✗ | ✓ | ✓ | ✓ |
+| View admin roster | ✗ | ✗ | ✗ | ✗ | ✓ |
+| Access admin analytics | ✗ | ✗ | ✗ | ✗ | ✓ |
+| Dashboard access | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+---
+
+## 8. Testing & QA
+
+### 8.1 Automated tests (write as you build)
+- **Unit:** Pydantic models, service layer (SQLAlchemy query builders, no DB)
+- **Integration:** API endpoints (hit real DB in Docker), transaction rollback after each test
+- **E2E:** Critical user flows (signup → space create → campaign approve → media plan create) in Playwright
+- **Fixture:** seeded data (test org, users, spaces, campaigns, media plans)
+
+### 8.2 Manual QA checklist for Phase 1
+- [ ] Sign up → verify email → auto-login
+- [ ] Create org → invite user → user accepts invite + joins
+- [ ] Create space (private) → invite members → private space not visible to non-members
+- [ ] Create space (public) → visible org-wide
+- [ ] View org budget overview → drill to space → drill to campaign
+- [ ] Allocate budget to space → over-allocate attempt blocked (UI + API)
+- [ ] Create campaign → draft → submit for approval → approver sees approve button → approve → status = approved
+- [ ] Create media plan → allocate channels → add flights → Gantt renders
+- [ ] Edit draft media plan → change channel budget → total respected
+- [ ] Approve media plan → status changes → audit logged
+- [ ] View org dashboard → spaces card shows members + budget; campaigns card shows active; media plans card shows in-flight
+- [ ] View space dashboard → members list with avatars/roles, budget card, linked media plan
+- [ ] Admin view → sees all spaces + member roster; can click member to see assignments
+- [ ] Admin analytics → heatmap color-coded by budget utilization; top spaces by spend visible
+- [ ] Export media plan as Excel → correct channels + summary + influencer list
+- [ ] Export dashboard as PDF → all cards visible, legible, < 5MB
+- [ ] Link influencer to media plan → reference appears on plan + in export
+- [ ] Auto-refresh dashboard every 30s → numbers update without page reload
+- [ ] Multiple browsers / incognito → session isolated
+- [ ] Role-based: viewer can't create campaign; contributor can't approve; finance can't edit space; admin can see all
+- [ ] Budget utilization indicator: red >80%, yellow 60-80%, green <60% (dashboard + budget overview)
+- [ ] Team roster pagination: 200+ members load smoothly with search/filter
+
+---
+
+## 9. Git & Restore Points
+
+### 9.1 Commit discipline
+- Small, atomic commits (one feature/fix per commit)
+- Conventional commits: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`
+- Example: `feat: add space budget hierarchy with RLS`
+- Never commit secrets (pre-commit hook prevents it)
+
+### 9.2 Phase completion
+- At phase end, create annotated tag: `git tag -a phase-1-complete -m "Phase 1: Auth, Spaces, Budget, Dashboard, Media Plans"`
+- Tag marks stable state; use for rollback if needed
+- Do **not** force-push shared history; use `git revert` for fixes to pushed commits
+
+### 9.3 Restore runbook (if needed)
+1. `git log --oneline --all | grep phase-1`
+2. `git checkout phase-1-complete` (detached HEAD; inspect)
+3. If good, reset: `git reset --hard phase-1-complete`
+4. Restore DB: `pg_restore -d gcc_dev ./backups/phase-1-complete.sql`
+5. Rebuild images: `docker compose build && docker compose up`
+
+---
+
+## 10. Security Review Checklist (Phase 1)
+
+- [ ] **Auth:** Passwords ≥12 char, bcrypt cost ≥12; MFA single-use codes, 30s window; JWT in httpOnly cookies, 15min expiry
+- [ ] **Secrets:** No `NEXT_PUBLIC_` sensitive vars; pre-commit gitleaks passes; CI bundle scan passes
+- [ ] **RLS:** org_id + space_id enforced on all queries (audit via query logs)
+- [ ] **RBAC:** role-based access verified (viewer can't create, contributor can't approve, etc.; admin can see all)
+- [ ] **Data leakage:** cross-org isolation test passed (Org A user cannot query Org B data); cross-space isolation verified
+- [ ] **SQL Injection:** all queries via SQLAlchemy ORM, Pydantic validation on inputs
+- [ ] **CORS:** origin whitelist set; no `*`
+- [ ] **Rate limiting:** login (5/min), API endpoints (100/min default, adjust per route)
+- [ ] **Audit logging:** org membership, budget changes, campaign approvals, media plan approvals, admin actions logged with actor + timestamp
+- [ ] **Error handling:** no stack traces, secrets, or PII in error responses
+- [ ] **Dependency vulnerabilities:** `npm audit`, `pip check` pass
+- [ ] **Docker:** no hardcoded secrets in images; env-file only
+- [ ] **DB:** passwords rotated; backups encrypted; replication secured
+- [ ] **Admin access:** admin roster endpoint restricted to admin role; admin analytics audit-logged
+
+---
+
+## 11. Phase Completion Report Template
+
+**Phase:** 1  
+**Date completed:** YYYY-MM-DD  
+**Commits:** (list key commits)  
+**Docker image tags:** `api:phase-1`, `web:phase-1`  
+
+### What was built
+- [x] Authentication (email, OAuth, MFA)
+- [x] Workspaces + org/role management
+- [x] Spaces (private/public, member management, budget hierarchy, team roster view)
+- [x] Budget management (org → space → campaign allocation, utilization tracking, heatmap)
+- [x] Campaigns (draft → approval → live workflow, audit logging)
+- [x] Interactive dashboard (org overview, space drill-down, admin roster + analytics)
+- [x] Media planning (plan creation, channel allocation, flights, Gantt, export, influencer linking)
+- [x] Influencer linking (minimal, reference-based)
+
+### Test results
+- Unit tests: `npm run test:unit` → **X passed, 0 failed**
+- Integration tests: `npm run test:integration` → **X passed, 0 failed**
+- E2E: `npm run test:e2e` → **X passed, 0 failed** (Playwright, 8+ critical flows)
+- Lint: `npm run lint` + `npm run typecheck` → **0 errors**
+- Security: `npm run scan:secrets` + CI bundle scan → **0 detected**
+
+### Manual QA checklist
+(See §8.2; tick all boxes after running through each scenario)
+
+### Security review
+(See §10; summarize findings and resolutions)
 
 ### Restore point
-- Git tag: phase-<n>-complete  | Alembic head: <rev>
-- Images: api:phase-<n>, web:phase-<n>
-- Backups taken: <files, if any destructive change>
+- Git tag: `git log --grep="phase-1" | head -1`
+- DB backup: `./backups/phase-1-complete.sql` (size: X MB, encrypted: yes)
 
-### Decision requested
-Approve Phase <n> to proceed to Phase <n+1>?  (yes / changes needed)
-Push to GitHub now?  (no by default — confirm explicitly to push)
-```
+### Open issues
+(List any deferred work or known limitations)
 
----
-
-## 12. Core data model (foundational tables every module depends on)
-
-Gap/feature-module tables are defined in §13.
-
-### organizations
-| Column | Type | Constraints |
-|---|---|---|
-| id | UUID | PK |
-| name | VARCHAR(255) | NOT NULL |
-| slug | VARCHAR(128) | UNIQUE NOT NULL |
-| plan | ENUM | free \| pro \| enterprise |
-| settings | JSONB | branding, theme, language, timezone (JSON-Schema validated) |
-| created_at | TIMESTAMPTZ | DEFAULT now() |
-
-### users
-| Column | Type | Constraints |
-|---|---|---|
-| id | UUID | PK |
-| email | CITEXT | UNIQUE NOT NULL |
-| password_hash | TEXT | NULLABLE (OAuth-only users); Argon2id |
-| full_name | VARCHAR(255) | |
-| avatar_url | TEXT | |
-| job_title | VARCHAR(128) | |
-| mfa_enabled | BOOLEAN | DEFAULT false |
-| mfa_secret | TEXT | encrypted |
-| status | ENUM | active \| suspended \| deleted |
-| created_at | TIMESTAMPTZ | DEFAULT now() |
-
-### memberships (user ↔ org with role)
-| Column | Type | Constraints |
-|---|---|---|
-| id | UUID | PK |
-| user_id | UUID | FK → users |
-| org_id | UUID | FK → organizations |
-| role | ENUM | super_admin \| org_admin \| manager \| analyst \| finance \| viewer |
-| department_id | UUID | FK → departments, NULLABLE |
-| created_at | TIMESTAMPTZ | DEFAULT now() |
-
-### teams, departments, business_units, brands, subsidiaries
-Tenant-scoped hierarchy tables, each with `id, org_id, name, parent_id (nullable), created_at`.
-
-### sessions
-| Column | Type | Constraints |
-|---|---|---|
-| id | UUID | PK |
-| user_id | UUID | FK → users |
-| refresh_token_hash | TEXT | NOT NULL |
-| device_info | JSONB | UA, IP (hashed), platform |
-| expires_at | TIMESTAMPTZ | NOT NULL |
-| created_at | TIMESTAMPTZ | DEFAULT now() |
-
-### audit_logs
-| Column | Type | Constraints |
-|---|---|---|
-| id | UUID | PK |
-| org_id | UUID | FK → organizations |
-| actor_id | UUID | FK → users |
-| entity_type | VARCHAR(64) | NOT NULL |
-| entity_id | UUID | |
-| action | VARCHAR(64) | create \| update \| delete \| approve \| etc. |
-| before | JSONB | |
-| after | JSONB | |
-| created_at | TIMESTAMPTZ | DEFAULT now() |
-
-### campaigns
-| Column | Type | Constraints |
-|---|---|---|
-| id | UUID | PK |
-| org_id | UUID | FK → organizations |
-| name | VARCHAR(255) | NOT NULL |
-| status | ENUM | draft \| pending_approval \| approved \| live \| completed |
-| objective | TEXT | |
-| start_date | DATE | |
-| end_date | DATE | |
-| budget_total | DECIMAL(14,2) | |
-| created_by | UUID | FK → users |
-| approved_by | UUID | FK → users, NULLABLE |
-| created_at | TIMESTAMPTZ | DEFAULT now() |
-
-### budgets / cost_centers / vendor_costs
-Tenant-scoped financial tables linked to `campaign_id`; track allocated vs actual, with approval status and forecasting fields. **Allocation/approval paths are transaction-safe (§6.4).**
+**Ask:** Approve Phase 1 to proceed to Phase 2? (yes / changes needed)
 
 ---
 
-## 13. Module catalog (detailed specs)
+## 12. Phase 2+ Roadmap (deferred; not in MVP)
 
-Build each in the phase indicated. Each module inherits §4 conventions, §6 RLS, §7 testing, §9 security review.
-
-### §M-AI. AI Layer  (Phase 3)
-Provider-abstraction gateway over the LLM. Features: campaign summaries, recommendations, report writer, chat assistant, forecasting, trend detection. **Rules:** provider key in Secret Manager only; the browser never calls the provider; every AI output is labelled "AI-generated" with a confidence indicator; per-org rate limit (e.g. 20 req/min); prompts must not leak PII or secrets; responses validated/parsed safely. Tests: gateway request/label/limit handling, graceful provider-failure fallback, isolation.
-
-### §M1. Influencer Intelligence  (Phase 3)
-Discovery, tracking, and performance analytics for influencer marketing.
-
-**User stories** — search by niche/followers/engagement/region (Must); full profile with audience demographics + fake-follower score (Must); add to campaign + track deliverables/deadlines/status (Must); measure reach/impressions/clicks/conversions per campaign (Must); side-by-side compare on ER/CPE/overlap (Should); approved-list + blocklist at org level (Should); AI-recommended influencers (Could); log fees + payment status reconciled against budget (Should).
-
-**Data model**
-- **influencers**: `id PK, org_id FK, handle, platform ENUM(instagram|tiktok|youtube|twitter|snapchat), full_name, profile_url, bio, follower_count BIGINT, avg_engagement_rate DECIMAL(5,2), fake_follower_score DECIMAL(5,2), audience_geo_top3 JSONB, audience_age_split JSONB, niche_tags TEXT[], tier ENUM(nano|micro|macro|mega), status ENUM(approved|pending|blocked), created_at, updated_at`. *(Trigram/GIN index for search.)*
-- **influencer_campaign_assignments**: `id PK, campaign_id FK, influencer_id FK, agreed_fee DECIMAL(12,2), currency CHAR(3), deliverables JSONB (array of {type,due_date,status}), payment_status ENUM(unpaid|partial|paid), performance_snapshot JSONB, assigned_at`.
-
-**API** — `GET /influencers` (search/filter), `GET /influencers/:id`, `POST /influencers`, `PATCH /influencers/:id`, `GET /influencers/:id/performance`, `POST /campaigns/:cid/influencers`, `PATCH /campaigns/:cid/influencers/:iid`, `GET /campaigns/:cid/influencers`, `GET /influencers/recommendations?campaign_id=`, `POST /influencers/:id/blocklist`.
-
-**UI** — Discovery (filter sidebar + 3-col card grid), Profile (fake-follower gauge, tabs Overview/Audience/History/Financials), Campaign Influencer Tracker (assignment table with deliverable progress + totals).
-
-**Acceptance criteria** — search < 1s for ≤100k records; fake-follower score within 30s via background job; deliverable change notifies Campaign Manager < 60s; synced metrics within ±2%; blocked influencer addable nowhere in the org; fees flow to budget with overspend alert; profile PDF export < 5s; Org A's influencers never visible to Org B.
-
-**Security** — RLS by `org_id`; platform keys in Secret Manager; fake-follower from a 3rd-party — store only the aggregate score; blocklist changes audited; search rate-limited 120/min/org; PII encrypted (AES-256); `manager`+ create/block/approve, `analyst` read-only.
-
-**Test cases** — filter returns only matches; import triggers scoring job; blocked → add disabled + API 403; cross-org returns empty; deliverable update → notification < 60s; synced stats within ±2%; over-budget assignment warns (not blocks); profile PDF < 5s.
-
-### §M2. User Onboarding  (Phase 4; scaffold tables in Phase 1)
-Guided setup, product tours, progressive activation.
-
-**User stories** — setup wizard after sign-up (profile, org, first integration) (Must); admin-customisable checklist (Should); contextual coach marks on first visit (Must); persistent checklist widget + resume (Must); admin notified when an invited user finishes (Should); skip wizard and use the app immediately (Must); seed sample/demo data (Should); admin views completion rates (Could).
-
-**Data model** — **onboarding_checklists** `id PK, org_id FK, name, steps JSONB, is_default BOOLEAN, created_at`; **user_onboarding_progress** `id PK, user_id FK, checklist_id FK, completed_steps TEXT[], skipped_steps TEXT[], current_step, status ENUM(in_progress|completed|skipped_all), completed_at, started_at`; **product_tours** `id PK, page_key UNIQUE, steps JSONB, version INT, is_active BOOLEAN`; **user_tour_views** `user_id FK, tour_id FK, tour_version INT, dismissed_at`.
-
-**API** — `GET /onboarding/checklist`, `PATCH /onboarding/checklist/steps/:stepId`, `GET /onboarding/checklists`, `PUT /onboarding/checklists/:id`, `GET /onboarding/tours/:pageKey`, `POST /onboarding/tours/:id/dismiss`, `GET /onboarding/analytics`, `POST /onboarding/demo-data`.
-
-**UI** — Setup Wizard (5-step stepper, Back/Next/Skip, re-openable), Checklist Widget (collapsible drawer + progress ring), Coach Mark (spotlight overlay + tooltip).
-
-**Acceptance criteria** — wizard auto-launches on first login only; partial progress persists across logout/login; skipping never blocks features; admin completion report within 5-min lag; tour version bump re-shows to all; demo data labelled "Demo" and excluded from real analytics; wizard invites arrive < 60s.
-
-**Security** — HTTPS + token validated before saving any step; demo data seeded once per org (admin re-seed); tours platform-managed (tenants can't edit content); invite links expire 48h, single-use; analytics org-admin-only, not cross-org.
-
-**Test cases** — first login triggers wizard; later logins skip; skip→resume from widget; progress survives browser restart; invite step emails < 60s; tour version bump re-triggers; demo campaign badged + excluded from aggregates.
-
-### §M3. In-App Notification Centre  (Phase 2)
-Real-time alerts, activity feed, user preferences.
-
-**User stories** — bell with unread badge (Must); panel of recent alerts with timestamp/type/deep-link (Must); mark single/all read (Must); per-category delivery (in-app/email/none) (Must); real-time alert at >80% budget utilisation (Must); crisis-sentiment alert for my brand (Must); filter feed by category (Should); admin org-wide broadcasts (Should).
-
-**Data model** — **notifications** `id PK, org_id FK, user_id FK NULLABLE (null=broadcast), type VARCHAR(64), category ENUM(campaign|budget|report|ai|system|social), title, body, action_url, priority ENUM(low|medium|high|critical), is_read BOOLEAN, is_archived BOOLEAN, created_at, read_at`; **notification_preferences** `user_id PK FK, preferences JSONB, quiet_hours_start TIME, quiet_hours_end TIME, updated_at`.
-
-**API** — `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/:id/read`, `POST /notifications/read-all`, `DELETE /notifications/:id`, `GET|PUT /notifications/preferences`, `POST /notifications/broadcast`, `GET /notifications/stream` (**SSE**). Real-time via SSE on login; **30s polling fallback** if SSE drops.
-
-**UI** — Bell + 380px dropdown (mark-all-read, category pills, unread left-border, "View all"); full notifications page (filters + bulk actions); preferences page (category × {In-App, Email} grid + quiet-hours picker).
-
-**Acceptance criteria** — critical notifications < 3s; badge matches unread and decrements instantly; disabling in-app for a category suppresses it; broadcast reaches all active users < 30s; no emails during quiet hours; list < 500ms for ≤1000 records; Org A never receives Org B notifications.
-
-**Security** — SSE JWT-authenticated, dropped on token expiry; **never put raw PII in title/body — reference entity IDs**; broadcasts admin-only + audited; soft-delete then purge after 90 days via scheduled job; creation rate-limited 100/min/org.
-
-**Test cases** — budget hits 81% → in-app < 3s; "mark all read" clears badge; in-app=false for Budget suppresses; email=false for Reports → no email, in-app still delivered; cross-org isolation; broadcast < 30s; SSE drop → polling fallback < 60s.
-
-### §M4. Custom Dashboards  (Phase 4)
-Drag-and-drop widget builder for personal and team analytics views.
-
-**User stories** — build a personal dashboard by dragging/resizing widgets (Must); team dashboard with optional edit-lock to self (Must); widget library: KPI card, line/bar/pie, table, map, text/image (Must); configure each widget's source/date-range/filters/metrics (Must); duplicate/rename/delete + set default home (Should); export PDF/PNG (Should); admin org-level read-only template dashboards pushed to users/teams (Should); auto-refresh on a configurable interval (Should).
-
-**Data model** — **dashboards** `id PK, org_id FK, owner_id FK, title, description, visibility ENUM(private|team|org|template), team_id FK NULLABLE, is_default BOOLEAN, refresh_interval INT (sec; 0=manual), layout JSONB, created_at, updated_at`; **dashboard_widgets** `id PK, dashboard_id FK, widget_type ENUM(kpi_card|line_chart|bar_chart|pie_chart|table|map|text|image), title, position JSONB ({x,y,w,h}), config JSONB, created_at`.
-
-**API** — `GET /dashboards`, `POST /dashboards`, `GET /dashboards/:id`, `PATCH /dashboards/:id`, `DELETE /dashboards/:id` (soft), `POST /dashboards/:id/duplicate`, `POST /dashboards/:id/widgets`, `PATCH /dashboards/:id/widgets/:wid`, `DELETE /dashboards/:id/widgets/:wid`, `GET /dashboards/:id/widgets/:wid/data`, `POST /dashboards/:id/export`.
-
-**UI** — Dashboard list (My / Team / Templates + "New"); Canvas edit mode (12-col grid, toolbar, widget tray, drag/resize, config drawer); KPI card config (source, metric, comparison, threshold bands, format).
-
-**Acceptance criteria** — drag-drop positions persist after refresh; each widget loads < 2s for last-30-days; auto-refresh without page reload; team dashboards read-only to non-owners (owner/admin edit); PDF pixel-accurate, PNG ≥2×; org templates appear within 5 min; exactly one default per user, loads on login.
-
-**Security** — queries filtered by `org_id`; BigQuery column-based row access; private dashboards invisible to others (except super_admin); export rate-limited 10/min/user; widget config JSONB strictly schema-validated (injection guard); templates editable by org admin only, with version history for rollback.
-
-**Test cases** — rearrange → reload → preserved; line chart matches GA4 within ±1%; private invisible to same-org user; non-owner sees locked read-only team dashboard; auto-refresh within interval ±30s; PDF renders all widgets without clipping, < 5MB; default loads on login.
-
-### §M5. Media Planning  (Phase 4)
-Channel strategy, media mix, flight scheduling, budget allocation across paid channels.
-
-**User stories** — create a media plan linked to a campaign (Must); allocate budget across channels with a visual mix (Must); create flights per channel (dates/budget/placement) (Must); Gantt media calendar across channels (Must); AI-suggested mix from objective/audience/history (Should); export as media schedule (Excel/PDF) for vendors (Must); compare planned vs actual spend per channel in real time (Should); duplicate a plan as a template (Could).
-
-**Data model** — **media_plans** `id PK, org_id FK, campaign_id FK NULLABLE, title, objective ENUM(awareness|consideration|conversion|retention), target_audience JSONB, total_budget DECIMAL(14,2), currency CHAR(3), start_date, end_date, status ENUM(draft|approved|live|completed), approved_by FK NULLABLE, approved_at, created_by FK, created_at`; **media_plan_channels** `id PK, plan_id FK, channel ENUM(google_search|google_display|meta|tiktok|linkedin|youtube|ooh|print|tv|radio|other), allocated_budget DECIMAL(14,2), objective_kpis JSONB, notes`; **media_flights** `id PK, channel_id FK, title, placement_type, start_date, end_date, budget DECIMAL(12,2), creative_ref, actual_spend DECIMAL(12,2) DEFAULT 0, status ENUM(planned|live|paused|completed)`.
-
-**API** — `GET /media-plans`, `POST /media-plans`, `GET /media-plans/:id`, `PATCH /media-plans/:id`, `POST /media-plans/:id/duplicate`, `POST /media-plans/:id/approve`, `POST /media-plans/:id/channels`, `PATCH /media-plans/:id/channels/:cid`, `POST /media-plans/:id/channels/:cid/flights`, `PATCH /media-plans/:id/flights/:fid`, `GET /media-plans/:id/calendar`, `POST /media-plans/:id/export`, `GET /media-plans/:id/ai-recommendations`.
-
-**UI** — Plan summary (header, channel-mix donut, KPI table, AI panel); Media calendar Gantt (grouped by medium, week columns, coloured flight bars, filters, export); Add-flight modal (channel pre-filled, dates validated vs plan, remaining-budget indicator).
-
-**Acceptance criteria** — channel budgets cannot exceed plan total (live remaining indicator); flight dates must fall within plan dates; Gantt handles ≤12 channels / 90-day plans without degradation; actual_spend synced from ad platforms within 1-hour lag; status→approved requires approver role + audit; Excel export one sheet per channel, PDF includes Gantt + summary; AI suggestions < 5s, labelled with confidence.
-
-**Security** — RLS by `org_id`; approval actions audited (before/after, actor, time); exports via signed URLs (10-min); AI endpoint rate-limited 20/min/org with key in Secret Manager; RBAC: `manager` creates/edits, approver role for approval, `finance` views actual_spend.
-
-**Test cases** — over-allocation blocked (UI error + API 400); flight outside plan dates → API 422; Gantt renders 15 flights without overlapping labels; approval updates status + writes audit; actual_spend within ±5% after 1h; Excel has a sheet per channel; duplicate creates a draft, original unchanged.
+- **Phase 2:** Integrations (Google Ads, Meta, TikTok, LinkedIn, YouTube APIs), Real-time spend sync, Notifications & In-App Alerts, Social Intelligence (sentiment, trending topics), Influencer profiles & management
+- **Phase 3:** AI Insights (budget optimization, anomaly detection, forecasting), Advanced reporting, Competitor Intelligence
+- **Phase 4:** Custom dashboards (widget builder), Advanced media planning (AI recommendations, real-time bid optimization)
+- **Post-MVP:** Mobile app, Executive Copilot, Agentic AI, GCC Trend Intelligence, ISO27001 certification
 
 ---
 
-## 14. Appendix
-
-**Priority legend** — **Must** (required for MVP), **Should** (important, target v1.1), **Could** (deferred to v2.0).
-
-**Recommended agent workflow per module**
-1. Create the feature branch + migration(s) (additive; downgrade tested).
-2. Pydantic models + SQLAlchemy tables + Alembic migration.
-3. Service layer → route handlers (no logic in routes).
-4. Tests mapping to every acceptance criterion (+ the manual QA checklist entries).
-5. UI screens against the OpenAPI-generated types.
-6. Run lint + typecheck + tests **in Docker**; update `PROGRESS.md`; commit locally.
-7. At phase end: assemble the gate (tests → manual QA → security review → restore point) and **stop for my approval**.
-
-**Post-MVP roadmap (not in the phased MVP)**
-Mobile app · Executive Copilot · Agentic AI · deeper Marketing Forecasting · GCC Trend Intelligence · ISO27001 *certification* · full competitor-intelligence depth.
-
----
-
-*End of CLAUDE.md. Build phase by phase. Keep `PROGRESS.md` current. Commit locally and tag every phase; **never push to GitHub or deploy without my explicit confirmation**; **stop at every gate and wait for my approval.***
+*End of CLAUDE.md (Phase 1 Edition — Updated with Spaces, Budget Hierarchy, Interactive Dashboard Overview, Team Member Visibility, and Media Plan Linking). Build phase by phase. Keep `PROGRESS.md` current. Commit locally and tag every phase; **never push to GitHub without my explicit confirmation**; **stop at every gate and wait for my approval.***
