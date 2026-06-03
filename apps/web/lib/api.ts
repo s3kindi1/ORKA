@@ -671,6 +671,46 @@ export async function deleteCalendarEvent(id: string): Promise<void> {
   await apiFetch(`/calendar-events/${id}`, { method: "DELETE" });
 }
 
+// ── Integrations ──────────────────────────────────────────────────────
+
+export type IntegrationProvider =
+  | "google_analytics" | "google_ads" | "meta_ads" | "linkedin_ads"
+  | "tiktok_ads" | "twitter" | "youtube" | "crm_generic" | "erp_generic" | "webhook";
+
+export type IntegrationStatus = "active" | "paused" | "error" | "disconnected";
+
+export interface Integration {
+  id: string;
+  org_id: string;
+  provider: IntegrationProvider;
+  status: IntegrationStatus;
+  config: Record<string, unknown>;
+  last_synced_at: string | null;
+}
+
+export async function listIntegrations(): Promise<Integration[]> {
+  return apiFetch<Integration[]>("/integrations");
+}
+
+export async function connectIntegration(body: {
+  provider: IntegrationProvider;
+  credentials: Record<string, string>;
+  config?: Record<string, string>;
+}): Promise<Integration> {
+  return apiFetch<Integration>("/integrations", {
+    method: "POST",
+    body: JSON.stringify({ ...body, config: body.config ?? {} }),
+  });
+}
+
+export async function syncIntegration(id: string): Promise<{ job_id?: string }> {
+  return apiFetch(`/integrations/${id}/sync`, { method: "POST" });
+}
+
+export async function disconnectIntegration(id: string): Promise<void> {
+  await apiFetch(`/integrations/${id}`, { method: "DELETE" });
+}
+
 // ── Settings ──────────────────────────────────────────────────────────
 
 export interface OrgSettings {

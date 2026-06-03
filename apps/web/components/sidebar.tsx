@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Megaphone, DollarSign, Bell,
-  Users, BarChart3, Calendar, Settings, LogOut, Zap,
+  Users, BarChart3, Calendar, Settings, LogOut, Zap, Plug, Radio,
 } from "lucide-react";
 import { signOut } from "@/lib/api";
 
@@ -14,7 +14,9 @@ const NAV = [
   { label: "Budgets",       href: "/budgets",       icon: DollarSign },
   { label: "Influencers",   href: "/influencers",   icon: Users },
   { label: "Analytics",     href: "/analytics",     icon: BarChart3 },
+  { label: "Social",        href: "/social",        icon: Radio },
   { label: "Media Plans",   href: "/media-plans",   icon: Calendar },
+  { label: "Integrations",  href: "/integrations",  icon: Plug },
   { label: "Notifications", href: "/notifications", icon: Bell },
   { label: "Settings",      href: "/settings",      icon: Settings },
 ];
