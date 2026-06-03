@@ -1,0 +1,17 @@
+# Copy to terraform.tfvars and fill in. NEVER put secret VALUES here —
+# only non-sensitive config. Real secrets go into Secret Manager out-of-band.
+
+project_id  = "your-gcp-project-id"
+region      = "europe-west1"
+environment = "staging" # or "production"
+
+# Container images — normally injected by CI at deploy time, not set here.
+# api_image    = "europe-west1-docker.pkg.dev/PROJECT/orka-staging/api:GIT_SHA"
+# web_image    = "europe-west1-docker.pkg.dev/PROJECT/orka-staging/web:GIT_SHA"
+# worker_image = "europe-west1-docker.pkg.dev/PROJECT/orka-staging/worker:GIT_SHA"
+
+app_domain = "https://staging.orka.example.com"
+
+# Production tends to want a bigger DB tier + deletion protection on.
+# db_tier                = "db-custom-2-7680"
+# db_deletion_protection = true
