@@ -1,0 +1,118 @@
+name: Deploy
+
+# Human-triggered only (CLAUDE.md §1.2 / §10). Never runs on push.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        type: choice
+        options: [staging, production]
+        required: true
+        default: staging
+      confirm:
+        description: 'Type "deploy" to confirm'
+        type: string
+        required: true
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # Workload Identity Federation — no long-lived keys
+
+jobs:
+  # ── Gate: refuse to run unless explicitly confirmed ──────────────────
+  confirm:
+    name: Confirm
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify confirmation
+        run: |
+          if [ "${{ inputs.confirm }}" != "deploy" ]; then
+            echo "::error::Confirmation failed — type 'deploy' to proceed."
+            exit 1
+          fi
+
+  # ── Build, push, migrate, deploy ─────────────────────────────────────
+  deploy:
+    name: Build & deploy (${{ inputs.environment }})
+    needs: confirm
+    runs-on: ubuntu-latest
+    # GitHub Environment — add required reviewers here for production approval.
+    environment: ${{ inputs.environment }}
+
+    env:
+      PROJECT: ${{ vars.GCP_PROJECT }}
+      REGION: ${{ vars.GCP_REGION }}
+      REPO: orka-${{ inputs.environment }}
+      SHA: ${{ github.sha }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to GCP (WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.WIF_DEPLOY_SA }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: Define image refs
+        id: img
+        run: |
+          BASE="${REGION}-docker.pkg.dev/${PROJECT}/${REPO}"
+          echo "api=${BASE}/api:${SHA}"       >> "$GITHUB_OUTPUT"
+          echo "web=${BASE}/web:${SHA}"       >> "$GITHUB_OUTPUT"
+          echo "worker=${BASE}/worker:${SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Build & push images
+        run: |
+          docker build -f infra/docker/Dockerfile.api --target runtime -t "${{ steps.img.outputs.api }}" .
+          docker build -f infra/docker/Dockerfile.web --target runtime -t "${{ steps.img.outputs.web }}" .
+          docker build -f infra/docker/Dockerfile.api --target runtime -t "${{ steps.img.outputs.worker }}" .
+          docker push "${{ steps.img.outputs.api }}"
+          docker push "${{ steps.img.outputs.web }}"
+          docker push "${{ steps.img.outputs.worker }}"
+
+      - name: Scan API image (Trivy — fail on HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          image-ref: ${{ steps.img.outputs.api }}
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+
+      - name: Run DB migrations (one-off Cloud Run job)
+        run: |
+          gcloud run jobs deploy "orka-${{ inputs.environment }}-migrate" \
+            --image "${{ steps.img.outputs.api }}" \
+            --region "$REGION" \
+            --service-account "orka-${{ inputs.environment }}-api@${PROJECT}.iam.gserviceaccount.com" \
+            --vpc-connector "orka-${{ inputs.environment }}-conn" \
+            --set-secrets "DATABASE_URL=orka-${{ inputs.environment }}-database-url:latest" \
+            --command "alembic" --args "upgrade,head" \
+            --max-retries 1 --quiet
+          gcloud run jobs execute "orka-${{ inputs.environment }}-migrate" --region "$REGION" --wait
+
+      - name: Deploy services
+        run: |
+          gcloud run deploy "orka-${{ inputs.environment }}-api" \
+            --image "${{ steps.img.outputs.api }}" --region "$REGION" --quiet
+          gcloud run deploy "orka-${{ inputs.environment }}-worker" \
+            --image "${{ steps.img.outputs.worker }}" --region "$REGION" \
+            --command "celery" --args "-A,src.worker.celery_app,worker,--loglevel=info" --quiet
+          gcloud run deploy "orka-${{ inputs.environment }}-web" \
+            --image "${{ steps.img.outputs.web }}" --region "$REGION" --quiet
+
+      - name: Smoke-check API health
+        run: |
+          URL=$(gcloud run services describe "orka-${{ inputs.environment }}-api" --region "$REGION" --format='value(status.url)')
+          curl -fsS "${URL}/api/v1/health" && echo "API healthy"
