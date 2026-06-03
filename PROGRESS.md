@@ -287,6 +287,11 @@ All 4 phases built **and every backend now has a frontend** — the 4 previously
 - **Custom Dashboards builder** (`e94ac8a`, §M4) — `/dashboards` list + `/dashboards/[id]` builder: 12-col widget grid, add-widget modal (8 types), per-widget width-cycle + remove, type-appropriate previews, layout persisted. Added `GET /dashboards/{id}/widgets` + `list_widgets` service (response previously excluded widgets). **Free pixel drag-drop deferred** (needs a grid lib); width + order persist instead.
 - Nav now includes Dashboards, Social, Integrations, Getting Started.
 
+### Security review of the new pages (commit `008cb7e`)
+- Secret safety **clean** — no secrets/server-only imports in client code; no `NEXT_PUBLIC` secrets.
+- RBAC verified: integrations connect/delete = `org_admin`; social topic/competitor create = `analyst`+; dashboard mutations owner-gated. Calendar create is open to any member by design (collaborative team calendar).
+- **Fixed (real leak):** `list_dashboards` / `get_dashboard` ignored visibility — a same-org non-owner could read another user's **private** dashboard (and its widgets via the new endpoint) by ID. Now filtered + `get_dashboard_for_read` enforces private→owner/super_admin, returning 404 (no existence leak).
+
 ### Known gaps / follow-ups
 - Dashboards: free drag-drop/resize (react-grid-layout) + live widget data (currently sample previews); widget config editor.
 - Calendar: no assign-to-teammate, no drag-to-move/resize, month-view only, not on the Dashboard.
