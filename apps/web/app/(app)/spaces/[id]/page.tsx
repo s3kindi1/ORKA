@@ -5,12 +5,12 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft, Lock, Globe, Users, Wallet, Plus, X, Loader2, Boxes,
+  ArrowLeft, Lock, Globe, Users, Wallet, Plus, X, Boxes, Megaphone, Calendar, ArrowRight,
 } from "lucide-react";
 import {
   getSpace, listSpaceMembers, getSpaceBudget, listAllocations,
-  createSpaceBudget, createAllocation,
-  type SpaceMember, type SpaceBudget, type BudgetAllocation,
+  createSpaceBudget, createAllocation, listCampaigns, listMediaPlans,
+  type SpaceMember, type BudgetAllocation,
 } from "@/lib/api";
 
 const inp = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 shadow-sm focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20";
@@ -141,6 +141,8 @@ export default function SpaceDetailPage() {
   const { data: members } = useQuery({ queryKey: ["space-members", id], queryFn: () => listSpaceMembers(id) });
   const { data: budget } = useQuery({ queryKey: ["space-budget", id], queryFn: () => getSpaceBudget(id) });
   const { data: allocations } = useQuery({ queryKey: ["space-allocations", id], queryFn: () => listAllocations(id) });
+  const { data: campaigns } = useQuery({ queryKey: ["campaigns", "space", id], queryFn: () => listCampaigns({ space_id: id }) });
+  const { data: plans } = useQuery({ queryKey: ["media-plans", "space", id], queryFn: () => listMediaPlans({ space_id: id }) });
 
   if (isLoading) return <div className="space-y-4"><div className="h-20 animate-pulse rounded-xl bg-gray-100" /><div className="h-48 animate-pulse rounded-xl bg-gray-100" /></div>;
   if (error || !space) {
@@ -233,6 +235,49 @@ export default function SpaceDetailPage() {
           <div className="space-y-2 p-4">
             {!members?.length ? <p className="py-4 text-center text-sm text-gray-400">No members.</p> :
               members.map((m) => <MemberCard key={m.user_id} m={m} />)}
+          </div>
+        </div>
+      </div>
+
+      {/* Campaigns & media plans in this space */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center gap-2 border-b border-gray-100 px-5 py-3.5">
+            <Megaphone size={14} className="text-gray-400" />
+            <h2 className="text-sm font-semibold text-gray-800">Campaigns</h2>
+            <span className="ml-auto text-xs text-gray-400">{campaigns?.length ?? 0}</span>
+          </div>
+          <div className="divide-y divide-gray-50">
+            {!campaigns?.length ? <p className="px-5 py-6 text-center text-sm text-gray-400">No campaigns in this space yet.</p> :
+              campaigns.map((c) => (
+                <Link key={c.id} href={`/campaigns/${c.id}`} className="flex items-center justify-between px-5 py-3 hover:bg-gray-50">
+                  <span className="truncate text-sm font-medium text-gray-900">{c.name}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs capitalize text-gray-600">{c.status.replace("_", " ")}</span>
+                    <ArrowRight size={13} className="text-gray-300" />
+                  </span>
+                </Link>
+              ))}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center gap-2 border-b border-gray-100 px-5 py-3.5">
+            <Calendar size={14} className="text-gray-400" />
+            <h2 className="text-sm font-semibold text-gray-800">Media Plans</h2>
+            <span className="ml-auto text-xs text-gray-400">{plans?.length ?? 0}</span>
+          </div>
+          <div className="divide-y divide-gray-50">
+            {!plans?.length ? <p className="px-5 py-6 text-center text-sm text-gray-400">No media plans in this space yet.</p> :
+              plans.map((p) => (
+                <Link key={p.id} href={`/media-plans/${p.id}`} className="flex items-center justify-between px-5 py-3 hover:bg-gray-50">
+                  <span className="truncate text-sm font-medium text-gray-900">{p.title}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs capitalize text-gray-600">{p.status}</span>
+                    <ArrowRight size={13} className="text-gray-300" />
+                  </span>
+                </Link>
+              ))}
           </div>
         </div>
       </div>

@@ -139,7 +139,7 @@ export default function BudgetsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [allocating, setAllocating] = useState<Budget | null>(null);
   const { data: budgets, isLoading } = useQuery({ queryKey: ["budgets"], queryFn: () => listBudgets() });
-  const { data: campaigns } = useQuery({ queryKey: ["campaigns"], queryFn: listCampaigns });
+  const { data: campaigns } = useQuery({ queryKey: ["campaigns"], queryFn: () => listCampaigns() });
   const campaignMap = Object.fromEntries((campaigns ?? []).map((c) => [c.id, c]));
   const totalBudgeted = budgets?.reduce((s, b) => s + parseFloat(b.total_amount), 0) ?? 0;
   const totalSpent = budgets?.reduce((s, b) => s + parseFloat(b.actual_spend), 0) ?? 0;

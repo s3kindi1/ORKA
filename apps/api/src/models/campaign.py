@@ -38,6 +38,13 @@ class Campaign(Base, UUIDPrimaryKey, TimestampMixin):
         nullable=False,
         index=True,
     )
+    # Optional link to a space (§M1b). NULL = org-level campaign.
+    space_id: Mapped[Optional[UUID]] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("spaces.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     status: Mapped[CampaignStatus] = mapped_column(
         SAEnum(CampaignStatus, name="campaign_status", native_enum=True),

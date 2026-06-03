@@ -56,6 +56,7 @@ async def test_manager_can_create_plan(client: AsyncClient):
     mock_plan = MagicMock(spec=MediaPlan)
     mock_plan.id = uuid4()
     mock_plan.org_id = uuid4()
+    mock_plan.space_id = None
     mock_plan.campaign_id = None
     mock_plan.title = "Q1 Plan"
     mock_plan.objective = MediaPlanObjective.awareness
@@ -212,6 +213,7 @@ async def test_calendar_returns_channels_with_flights(client: AsyncClient):
     plan = MagicMock(spec=MediaPlan)
     plan.id = plan_id
     plan.org_id = uuid4()
+    plan.space_id = None
     plan.campaign_id = None
     plan.title = "Gantt Plan"
     plan.objective = MediaPlanObjective.awareness

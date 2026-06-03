@@ -26,7 +26,7 @@ export default function DashboardPage() {
   // All three queries auto-refresh every 30s — KPI cards stay live without a reload.
   const campaigns = useQuery({
     queryKey: ["campaigns"],
-    queryFn: listCampaigns,
+    queryFn: () => listCampaigns(),
     refetchInterval: 30_000,
   });
   const notifications = useQuery({

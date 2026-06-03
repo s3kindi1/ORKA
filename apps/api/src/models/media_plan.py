@@ -55,6 +55,11 @@ class MediaPlan(Base, UUIDPrimaryKey, TimestampMixin):
         PGUUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"),
         nullable=False, index=True,
     )
+    # Optional link to a space (§M1b/§M5). NULL = org-level plan.
+    space_id: Mapped[Optional[UUID]] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("spaces.id", ondelete="SET NULL"),
+        nullable=True, index=True,
+    )
     campaign_id: Mapped[Optional[UUID]] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("campaigns.id", ondelete="SET NULL"),
         nullable=True, index=True,

@@ -230,6 +230,7 @@ export async function getMyOrg(): Promise<Org> {
 export interface Campaign {
   id: string;
   org_id: string;
+  space_id: string | null;
   name: string;
   status: "draft" | "pending_approval" | "approved" | "live" | "completed";
   objective: string | null;
@@ -243,8 +244,9 @@ export interface Campaign {
   updated_at: string;
 }
 
-export async function listCampaigns(): Promise<Campaign[]> {
-  return apiFetch<Campaign[]>("/campaigns");
+export async function listCampaigns(params?: { space_id?: string }): Promise<Campaign[]> {
+  const qs = params?.space_id ? `?space_id=${params.space_id}` : "";
+  return apiFetch<Campaign[]>(`/campaigns${qs}`);
 }
 
 export async function createCampaign(body: {
@@ -253,6 +255,7 @@ export async function createCampaign(body: {
   start_date?: string;
   end_date?: string;
   budget_total?: string;
+  space_id?: string;
 }): Promise<Campaign> {
   return apiFetch<Campaign>("/campaigns", {
     method: "POST",
@@ -533,6 +536,7 @@ export async function listReports(): Promise<ReportJob[]> {
 export interface MediaPlan {
   id: string;
   org_id: string;
+  space_id: string | null;
   campaign_id: string | null;
   title: string;
   objective: string;
@@ -573,8 +577,9 @@ export interface MediaPlanCalendar extends MediaPlan {
   channels: MediaChannel[];
 }
 
-export async function listMediaPlans(): Promise<MediaPlan[]> {
-  return apiFetch<MediaPlan[]>("/media-plans");
+export async function listMediaPlans(params?: { space_id?: string }): Promise<MediaPlan[]> {
+  const qs = params?.space_id ? `?space_id=${params.space_id}` : "";
+  return apiFetch<MediaPlan[]>(`/media-plans${qs}`);
 }
 
 export async function getMediaPlan(id: string): Promise<MediaPlan> {
@@ -597,6 +602,7 @@ export async function createMediaPlan(body: {
   end_date: string;
   currency?: string;
   campaign_id?: string;
+  space_id?: string;
 }): Promise<MediaPlan> {
   return apiFetch<MediaPlan>("/media-plans", {
     method: "POST",

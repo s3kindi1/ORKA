@@ -139,8 +139,8 @@ function PlanRow({ plan }:{plan:MediaPlan}) {
 
 export default function MediaPlansPage() {
   const [showCreate,setShowCreate]=useState(false); const [search,setSearch]=useState("");
-  const {data:plans,isLoading}=useQuery({queryKey:["media-plans"],queryFn:listMediaPlans});
-  const {data:campaigns}=useQuery({queryKey:["campaigns"],queryFn:listCampaigns});
+  const {data:plans,isLoading}=useQuery({queryKey:["media-plans"],queryFn:()=>listMediaPlans()});
+  const {data:campaigns}=useQuery({queryKey:["campaigns"],queryFn:()=>listCampaigns()});
   const filtered=plans?.filter((p)=>p.title.toLowerCase().includes(search.toLowerCase()));
   const totalBudget=plans?.reduce((s,p)=>s+parseFloat(p.total_budget),0)??0;
   const currency=plans?.[0]?.currency??"OMR";

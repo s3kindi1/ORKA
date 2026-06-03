@@ -26,8 +26,11 @@ async def list_plans(
     ctx: AuthCtx, db: DB,
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    space_id: UUID | None = Query(default=None),
 ) -> list[MediaPlanResponse]:
-    plans = await mp_svc.list_plans(db=db, org_id=ctx.org_id, limit=limit, offset=offset)
+    plans = await mp_svc.list_plans(
+        db=db, org_id=ctx.org_id, limit=limit, offset=offset, space_id=space_id
+    )
     return [MediaPlanResponse.model_validate(p) for p in plans]
 
 
@@ -39,7 +42,8 @@ async def create_plan(body: MediaPlanCreateRequest, ctx: AuthCtx, db: DB) -> Med
         title=body.title, objective=body.objective,
         total_budget=body.total_budget, currency=body.currency,
         start_date=body.start_date, end_date=body.end_date,
-        campaign_id=body.campaign_id, target_audience=body.target_audience,
+        campaign_id=body.campaign_id, space_id=body.space_id,
+        target_audience=body.target_audience,
     )
     return MediaPlanResponse.model_validate(plan)
 

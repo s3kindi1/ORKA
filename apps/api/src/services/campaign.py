@@ -27,9 +27,11 @@ async def create_campaign(
     start_date=None,
     end_date=None,
     budget_total: Optional[Decimal] = None,
+    space_id: Optional[UUID] = None,
 ) -> Campaign:
     campaign = Campaign(
         org_id=org_id,
+        space_id=space_id,
         name=name,
         objective=objective,
         start_date=start_date,
@@ -156,12 +158,14 @@ async def get_campaign(*, db: AsyncSession, campaign_id: UUID) -> Campaign:
 
 
 async def list_campaigns(
-    *, db: AsyncSession, org_id: UUID, limit: int = 25, cursor: Optional[str] = None
+    *, db: AsyncSession, org_id: UUID, limit: int = 25, cursor: Optional[str] = None,
+    space_id: Optional[UUID] = None,
 ) -> list[Campaign]:
     # Bounded query — always a LIMIT
-    q = select(Campaign).where(Campaign.org_id == org_id).order_by(
-        Campaign.created_at.desc()
-    ).limit(min(limit, 100))
+    q = select(Campaign).where(Campaign.org_id == org_id)
+    if space_id is not None:
+        q = q.where(Campaign.space_id == space_id)
+    q = q.order_by(Campaign.created_at.desc()).limit(min(limit, 100))
     result = await db.execute(q)
     return list(result.scalars().all())
 

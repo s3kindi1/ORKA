@@ -45,6 +45,7 @@ async def test_manager_can_attempt_create_campaign(client: AsyncClient):
     mock_campaign = MagicMock(spec=Campaign)
     mock_campaign.id = uuid4()
     mock_campaign.org_id = uuid4()
+    mock_campaign.space_id = None
     mock_campaign.name = "Q1 Campaign"
     mock_campaign.status = CampaignStatus.draft
     mock_campaign.objective = "Brand awareness"

@@ -31,12 +31,14 @@ logger = structlog.get_logger()
 
 
 async def list_plans(
-    *, db: AsyncSession, org_id: UUID, limit: int = 25, offset: int = 0
+    *, db: AsyncSession, org_id: UUID, limit: int = 25, offset: int = 0,
+    space_id: Optional[UUID] = None,
 ) -> list[MediaPlan]:
+    q = select(MediaPlan).where(MediaPlan.org_id == org_id)
+    if space_id is not None:
+        q = q.where(MediaPlan.space_id == space_id)
     result = await db.execute(
-        select(MediaPlan)
-        .where(MediaPlan.org_id == org_id)
-        .options(selectinload(MediaPlan.channels))
+        q.options(selectinload(MediaPlan.channels))
         .limit(min(limit, 100))
         .offset(offset)
         .order_by(MediaPlan.created_at.desc())
@@ -68,12 +70,14 @@ async def create_plan(
     end_date: date,
     currency: str = "OMR",
     campaign_id: Optional[UUID] = None,
+    space_id: Optional[UUID] = None,
     target_audience: Optional[dict] = None,
 ) -> MediaPlan:
     if end_date <= start_date:
         raise ValidationError("end_date must be after start_date.")
     plan = MediaPlan(
         org_id=org_id,
+        space_id=space_id,
         campaign_id=campaign_id,
         title=title,
         objective=objective,

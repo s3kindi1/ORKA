@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Plus, Search, Megaphone, ChevronRight, X } from "lucide-react";
-import { listCampaigns, createCampaign, transitionCampaign, type Campaign } from "@/lib/api";
+import { listCampaigns, createCampaign, transitionCampaign, listSpaces, type Campaign } from "@/lib/api";
 
 const STATUS: Record<Campaign["status"], string> = {
   draft:            "bg-gray-100 text-gray-600",
@@ -24,7 +24,8 @@ const btnSecondary = "rounded-lg border border-gray-300 bg-white px-4 py-2 text-
 
 function CreateModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState({ name: "", objective: "", budget_total: "" });
+  const [form, setForm] = useState({ name: "", objective: "", budget_total: "", space_id: "" });
+  const { data: spaces } = useQuery({ queryKey: ["spaces"], queryFn: listSpaces });
   const mut = useMutation({
     mutationFn: createCampaign,
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["campaigns"] }); onClose(); },
@@ -50,11 +51,19 @@ function CreateModal({ onClose }: { onClose: () => void }) {
             <input value={form.budget_total} onChange={(e) => setForm({ ...form, budget_total: e.target.value })}
               type="number" placeholder="10000" className={inp} />
           </div>
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-gray-700">Space (optional)</label>
+            <select value={form.space_id} onChange={(e) => setForm({ ...form, space_id: e.target.value })}
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-violet-500 focus:outline-none">
+              <option value="">— Org-level (no space) —</option>
+              {spaces?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </div>
           {mut.error && <p className="text-sm text-red-500">{(mut.error as Error).message}</p>}
           <div className="flex gap-3 pt-2">
             <button onClick={onClose} className={`flex-1 ${btnSecondary}`}>Cancel</button>
             <button disabled={!form.name || mut.isPending}
-              onClick={() => mut.mutate({ name: form.name, ...(form.objective ? { objective: form.objective } : {}), ...(form.budget_total ? { budget_total: form.budget_total } : {}) })}
+              onClick={() => mut.mutate({ name: form.name, ...(form.objective ? { objective: form.objective } : {}), ...(form.budget_total ? { budget_total: form.budget_total } : {}), ...(form.space_id ? { space_id: form.space_id } : {}) })}
               className={`flex-1 ${btnPrimary}`}>{mut.isPending ? "Creating…" : "Create"}</button>
           </div>
         </div>
@@ -127,7 +136,7 @@ function CampaignsInner() {
   const statusFilter = params.get("status"); // drill-down from dashboard KPI cards
   const [showCreate, setShowCreate] = useState(false);
   const [search, setSearch] = useState("");
-  const { data: campaigns, isLoading } = useQuery({ queryKey: ["campaigns"], queryFn: listCampaigns });
+  const { data: campaigns, isLoading } = useQuery({ queryKey: ["campaigns"], queryFn: () => listCampaigns() });
   const filtered = campaigns?.filter(
     (c) =>
       c.name.toLowerCase().includes(search.toLowerCase()) &&

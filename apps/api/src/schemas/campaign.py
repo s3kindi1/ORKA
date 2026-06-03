@@ -14,6 +14,7 @@ class CampaignCreateRequest(BaseModel):
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     budget_total: Optional[Decimal] = Field(default=None, ge=0)
+    space_id: Optional[UUID] = None
 
 
 class CampaignUpdateRequest(BaseModel):
@@ -27,6 +28,7 @@ class CampaignUpdateRequest(BaseModel):
 class CampaignResponse(BaseModel):
     id: UUID
     org_id: UUID
+    space_id: Optional[UUID]
     name: str
     status: CampaignStatus
     objective: Optional[str]

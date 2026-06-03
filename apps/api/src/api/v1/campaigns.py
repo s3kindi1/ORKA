@@ -25,7 +25,7 @@ async def create_campaign(body: CampaignCreateRequest, ctx: AuthCtx, db: DB) -> 
         db=db, org_id=ctx.org_id, actor_id=ctx.user_id,
         name=body.name, objective=body.objective,
         start_date=body.start_date, end_date=body.end_date,
-        budget_total=body.budget_total,
+        budget_total=body.budget_total, space_id=body.space_id,
     )
     return CampaignResponse.model_validate(c)
 
@@ -34,8 +34,11 @@ async def create_campaign(body: CampaignCreateRequest, ctx: AuthCtx, db: DB) -> 
 async def list_campaigns(
     ctx: AuthCtx, db: DB,
     limit: int = Query(default=25, ge=1, le=100),
+    space_id: UUID | None = Query(default=None),
 ) -> list[CampaignResponse]:
-    campaigns = await campaign_svc.list_campaigns(db=db, org_id=ctx.org_id, limit=limit)
+    campaigns = await campaign_svc.list_campaigns(
+        db=db, org_id=ctx.org_id, limit=limit, space_id=space_id
+    )
     return [CampaignResponse.model_validate(c) for c in campaigns]
 
 

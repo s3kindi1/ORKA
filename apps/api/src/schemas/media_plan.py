@@ -16,6 +16,7 @@ class MediaPlanCreateRequest(BaseModel):
     start_date: date
     end_date: date
     campaign_id: Optional[UUID] = None
+    space_id: Optional[UUID] = None
     target_audience: Optional[dict] = None
 
 
@@ -64,6 +65,7 @@ class MediaChannelResponse(BaseModel):
 class MediaPlanResponse(BaseModel):
     id: UUID
     org_id: UUID
+    space_id: Optional[UUID]
     campaign_id: Optional[UUID]
     title: str
     objective: MediaPlanObjective

@@ -127,7 +127,7 @@ export function RecentCampaigns({ limit = 5 }: { limit?: number }) {
 
   const { data: campaigns, isLoading } = useQuery({
     queryKey: ["campaigns"],
-    queryFn: listCampaigns,
+    queryFn: () => listCampaigns(),
     refetchInterval: 30_000,
   });
   const { data: budgets } = useQuery({ queryKey: ["budgets"], queryFn: () => listBudgets() });

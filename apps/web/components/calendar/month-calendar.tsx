@@ -43,7 +43,7 @@ const sel = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm
 
 function BookingModal({ day, onClose }: { day: string; onClose: () => void }) {
   const qc = useQueryClient();
-  const { data: campaigns } = useQuery({ queryKey: ["campaigns"], queryFn: listCampaigns });
+  const { data: campaigns } = useQuery({ queryKey: ["campaigns"], queryFn: () => listCampaigns() });
   const [form, setForm] = useState({
     title: "", event_type: "campaign" as CalendarEventType,
     start_date: day, end_date: day, campaign_id: "", notes: "",
