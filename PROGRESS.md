@@ -4,8 +4,8 @@
 
 ## Current Status (as of 2026-06-03)
 
-All 4 phases built. Stack verified running **locally** (Docker infra: db/redis/mail + local API/web + Celery worker) and smoke-tested end-to-end. Real-time dashboard, notification preferences, report exports, and an interactive media-plan Gantt + shared team campaign calendar added on top, all with tests. DB at Alembic head **0019**.
-**Next action (recommended):** formally close phase gates (manual QA + restore-point tags), or continue feature polish (calendar assign-to-teammate / drag-to-move, dashboards builder). Latest tests: **156 backend + 17 web green**.
+All 4 phases built **and every backend now has a frontend** — the 4 previously-headless modules (Integrations, Social Intelligence, Onboarding, Custom Dashboards) now have UIs. Stack runs locally (Docker infra + local API/web + Celery worker), smoke-tested end-to-end. DB at Alembic head **0019**.
+**Next action (recommended):** formally close phase gates (manual QA + restore-point tags), or polish (dashboard builder free drag-drop, calendar assign-to-teammate). Latest tests: **157 backend + 17 web green**.
 
 > **Local run note:** the full `docker compose up` web build kept timing out fetching the large `@next/swc` binary, so the working setup is **Docker for infra only** (`docker compose up db redis mail -d`) + API via `.venv` uvicorn + web via `node node_modules/next/dist/bin/next dev`. `.env` hostnames switched from Docker service names to `localhost`.
 
@@ -280,11 +280,21 @@ All 4 phases built. Stack verified running **locally** (Docker infra: db/redis/m
 - Backend: notification SSE delivery/isolation, quiet-hours parser, campaign notification wiring, media-plan calendar + channel-fix regression, calendar-event CRUD/validation → **156 passing**.
 - Frontend: dashboard data/role-gating/SSE-fallback/KPI, drill-down routing → **17 passing**.
 
+### Frontend for the 4 headless backends (all built this session)
+- **Integrations** (`bb668a8`) — provider grid (GA4, Google/Meta/LinkedIn/TikTok Ads, X, YouTube, CRM, ERP, webhook) with connect/sync/disconnect, status + last-sync. Connect modal posts credentials to our backend (stored encrypted, never kept in the browser).
+- **Social Intelligence** (`04b2c26`) — track topics (name + keywords), sentiment distribution bar, share-of-voice by platform, crisis banner, competitors. Honest empty states until mentions are ingested.
+- **Onboarding** (`2a69d19`, §M2) — `/onboarding` 5-step checklist (progress ring, Go/Done/Skip, skip-all, seed-demo-data) + a self-hiding "Finish setting up" card on the Dashboard. Step IDs match the backend default checklist.
+- **Custom Dashboards builder** (`e94ac8a`, §M4) — `/dashboards` list + `/dashboards/[id]` builder: 12-col widget grid, add-widget modal (8 types), per-widget width-cycle + remove, type-appropriate previews, layout persisted. Added `GET /dashboards/{id}/widgets` + `list_widgets` service (response previously excluded widgets). **Free pixel drag-drop deferred** (needs a grid lib); width + order persist instead.
+- Nav now includes Dashboards, Social, Integrations, Getting Started.
+
 ### Known gaps / follow-ups
-- Calendar: no assign-to-teammate, no drag-to-move/resize, month-view only (no week view), not yet surfaced on the Dashboard.
+- Dashboards: free drag-drop/resize (react-grid-layout) + live widget data (currently sample previews); widget config editor.
+- Calendar: no assign-to-teammate, no drag-to-move/resize, month-view only, not on the Dashboard.
+- Social: needs ingested mentions to show real sentiment/SoV (comes from sync jobs).
 - `[Archive]` notification action still has no backend route.
 - `influencers.fake_follower_scored_at` should migrate to `TIMESTAMPTZ`.
-- Phase gates still not formally closed (no `phase-N-complete` tags yet).
+- Phase gates still not formally closed (no `phase-N-complete` tags yet); nothing pushed to GitHub.
+- **Local infra flakiness:** the Postgres container was stopped by an external command several times mid-session — `docker compose up db -d` recovers it.
 
 ---
 
