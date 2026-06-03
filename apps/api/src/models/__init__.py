@@ -20,6 +20,10 @@ from src.models.dashboard import Dashboard, DashboardWidget
 from src.models.media_plan import MediaPlan, MediaPlanChannel, MediaFlight
 from src.models.report import ReportJob
 from src.models.calendar_event import CalendarEvent
+# Phase 1 (Spaces plan)
+from src.models.space import (
+    Space, SpaceMember, SpaceBudget, BudgetAllocation,
+)
 
 __all__ = [
     "Base",
@@ -61,4 +65,8 @@ __all__ = [
     "MediaFlight",
     "ReportJob",
     "CalendarEvent",
+    "Space",
+    "SpaceMember",
+    "SpaceBudget",
+    "BudgetAllocation",
 ]
