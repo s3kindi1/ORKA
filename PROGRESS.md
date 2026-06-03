@@ -4,8 +4,15 @@
 
 ## Current Status (as of 2026-06-03)
 
-All 4 phases built **and every backend now has a frontend** — the 4 previously-headless modules (Integrations, Social Intelligence, Onboarding, Custom Dashboards) now have UIs. Stack runs locally (Docker infra + local API/web + Celery worker), smoke-tested end-to-end. DB at Alembic head **0019**.
-**Next action (recommended):** formally close phase gates (manual QA + restore-point tags), or polish (dashboard builder free drag-drop, calendar assign-to-teammate). Latest tests: **157 backend + 17 web green**.
+> **⚠️ PLAN CHANGE (2026-06-03):** Adopted a new **Spaces-centric Phase 1 plan** as the operating manual (`CLAUDE.md`; original phases-0-4 manual archived under `docs/archive/`). Approach: **additive** — keep all previously-built work (it maps to the new plan's Phase 2+), build the new Phase 1 backbone on top. Deviation noted: **kept Argon2id** (new plan specifies bcrypt) — Argon2id is stronger and already working.
+
+**New Phase 1 (Spaces plan) progress:**
+- ✅ **Spaces foundation** (`73be76c`, `a8cbd3c`) — `spaces`, `space_members`, `space_budgets`, `budget_allocations` (migration 0020, RLS, tested downgrade); space-level access control; budget over-allocation guard; org budget-overview. Frontend: `/spaces` list + budget overview, `/spaces/[id]` detail (members + budget + allocations). Verified live.
+- ⏳ **Remaining Phase 1:** wire campaigns + media-plans to `space_id`; space-centric dashboard (§M4, org/space overview + admin roster); department/org budget tables (§M3 full hierarchy); influencer↔media-plan linking (§M6); space member invite UI (needs an org-user picker).
+
+**Carried over (built under the old plan; new plan defers these to Phase 2+, kept intact):** real-time dashboard, event-driven notifications + preferences, analytics/report exports, media-plan Gantt + team calendar, Integrations, Social Intelligence, Onboarding, Custom Dashboards builder, AI gateway (+ Gemini/OpenAI-compatible provider).
+
+Stack runs locally (Docker infra + local API/web + Celery worker). DB at Alembic head **0020**. Latest tests: **166 backend + 17 web green**.
 
 > **Local run note:** the full `docker compose up` web build kept timing out fetching the large `@next/swc` binary, so the working setup is **Docker for infra only** (`docker compose up db redis mail -d`) + API via `.venv` uvicorn + web via `node node_modules/next/dist/bin/next dev`. `.env` hostnames switched from Docker service names to `localhost`.
 
