@@ -4,19 +4,28 @@
 # Output: ./backups/<timestamp>-<label>.sql
 
 set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=/dev/null
+source "${HERE}/lib.sh"
 
 LABEL="${1:-manual}"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
-BACKUP_DIR="$(dirname "$0")/../backups"
+BACKUP_DIR="${HERE}/../backups"
 OUTFILE="${BACKUP_DIR}/${TIMESTAMP}-${LABEL}.sql"
 
 mkdir -p "$BACKUP_DIR"
 
-# Read DB URL from environment (or .env if sourced)
-DB_URL="${DATABASE_URL:-postgresql://orka:orka_local_dev@localhost:5432/orka}"
+# Normalise the SQLAlchemy URL (postgresql+asyncpg://…) into a libpq URL.
+DB_URL="$(normalise_db_url "${DATABASE_URL:-}")"
 
 echo "==> Creating backup: ${OUTFILE}"
-pg_dump "$DB_URL" > "$OUTFILE"
+# Prefer the docker `db` container's pg_dump (version-matched); fall back to host.
+if docker compose -f "${HERE}/../docker-compose.yml" exec -T db true >/dev/null 2>&1; then
+    docker compose -f "${HERE}/../docker-compose.yml" exec -T db \
+        pg_dump -U "${POSTGRES_USER:-orka}" -d "${POSTGRES_DB:-orka}" > "$OUTFILE"
+else
+    pg_dump "$DB_URL" > "$OUTFILE"
+fi
 echo "==> Backup complete: $(du -sh "$OUTFILE" | cut -f1)"
 
 # Keep only the 20 most recent backups to avoid disk bloat
