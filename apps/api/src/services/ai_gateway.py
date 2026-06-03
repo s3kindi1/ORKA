@@ -89,6 +89,14 @@ async def call_ai(
             max_tokens=max_tokens,
         )
 
+    if settings.AI_PROVIDER == "openai_compatible":
+        return await _call_openai_compatible(
+            task_type=task_type,
+            system_prompt=system_prompt,
+            user_message=user_message,
+            max_tokens=max_tokens,
+        )
+
     raise NotImplementedError(f"AI provider '{settings.AI_PROVIDER}' not supported.")
 
 
@@ -131,6 +139,62 @@ async def _call_anthropic(
             model=settings.AI_MODEL,
             confidence=0.0,
             provider="anthropic",
+        )
+
+
+async def _call_openai_compatible(
+    *,
+    task_type: AITaskType,
+    system_prompt: str,
+    user_message: str,
+    max_tokens: int,
+) -> AIResponse:
+    """Call any OpenAI-compatible chat-completions endpoint (Gemini, Groq,
+    OpenRouter, Ollama, …). Configured via AI_BASE_URL / AI_API_KEY / AI_MODEL.
+    The key stays server-side; never returned to the client."""
+    import httpx
+
+    if not settings.AI_BASE_URL:
+        raise RuntimeError("AI_BASE_URL is not configured for the openai_compatible provider.")
+
+    headers = {"Content-Type": "application/json"}
+    if settings.AI_API_KEY:  # local Ollama needs no key
+        headers["Authorization"] = f"Bearer {settings.AI_API_KEY}"
+
+    payload = {
+        "model": settings.AI_MODEL,
+        "max_tokens": max_tokens,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_message},
+        ],
+    }
+    url = f"{settings.AI_BASE_URL.rstrip('/')}/chat/completions"
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(url, headers=headers, json=payload)
+            resp.raise_for_status()
+            data = resp.json()
+        content = data["choices"][0]["message"]["content"]
+        usage = data.get("usage", {})
+        return AIResponse(
+            content=content,
+            task_type=task_type,
+            model=settings.AI_MODEL,
+            confidence=0.85,
+            provider="openai_compatible",
+            input_tokens=usage.get("prompt_tokens", 0),
+            output_tokens=usage.get("completion_tokens", 0),
+        )
+    except Exception as exc:
+        logger.error("ai_gateway.call_failed", provider="openai_compatible", error=str(exc))
+        return AIResponse(
+            content="AI insight temporarily unavailable. Please try again.",
+            task_type=task_type,
+            model=settings.AI_MODEL,
+            confidence=0.0,
+            provider="openai_compatible",
         )
 
 

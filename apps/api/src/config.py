@@ -47,9 +47,13 @@ class Settings(BaseSettings):
     # ── AI gateway (Phase 3) ──────────────────────────────────────────
     # Key lives in Secret Manager in prod — never in client code or NEXT_PUBLIC_
     ANTHROPIC_API_KEY: str = ""
-    AI_PROVIDER: str = "anthropic"          # abstraction layer default
+    AI_PROVIDER: str = "anthropic"          # "anthropic" | "openai_compatible"
     AI_MODEL: str = "claude-sonnet-4-6"     # model within the provider
     AI_RATE_LIMIT_PER_ORG_PER_MIN: int = 20
+    # OpenAI-compatible providers (Gemini, Groq, OpenRouter, Ollama, …):
+    # set AI_PROVIDER=openai_compatible + AI_BASE_URL + AI_API_KEY + AI_MODEL.
+    AI_BASE_URL: str = ""                    # e.g. https://generativelanguage.googleapis.com/v1beta/openai
+    AI_API_KEY: str = ""                     # provider key (empty for keyless local Ollama)
 
     # ── Platform integrations (Phase 3) ──────────────────────────────
     GA4_MEASUREMENT_ID: str = ""

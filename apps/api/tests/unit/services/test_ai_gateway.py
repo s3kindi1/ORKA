@@ -95,3 +95,58 @@ class TestRateLimitCheck:
         with patch("src.services.ai_gateway.aioredis.from_url", return_value=mock_redis):
             from src.services.ai_gateway import check_rate_limit
             await check_rate_limit(org_id)  # should not raise
+
+
+class TestOpenAICompatibleProvider:
+    """The OpenAI-compatible path (Gemini/Groq/OpenRouter/Ollama)."""
+
+    @pytest.mark.asyncio
+    async def test_parses_chat_completion_response(self):
+        from src.services import ai_gateway
+
+        fake = {
+            "choices": [{"message": {"content": "A concise campaign summary."}}],
+            "usage": {"prompt_tokens": 40, "completion_tokens": 25},
+        }
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = fake
+        mock_resp.raise_for_status.return_value = None
+        mock_client = AsyncMock()
+        mock_client.post.return_value = mock_resp
+        mock_client.__aenter__.return_value = mock_client
+        mock_client.__aexit__.return_value = False
+
+        with patch("src.config.settings.AI_BASE_URL", "https://example.com/v1"), \
+             patch("src.config.settings.AI_API_KEY", "test-key"), \
+             patch("src.config.settings.AI_MODEL", "gemini-2.0-flash"), \
+             patch("httpx.AsyncClient", return_value=mock_client):
+            resp = await ai_gateway._call_openai_compatible(
+                task_type=AITaskType.campaign_summary,
+                system_prompt="sys", user_message="user", max_tokens=256,
+            )
+
+        assert resp.content == "A concise campaign summary."
+        assert resp.is_ai_generated is True
+        assert resp.confidence == 0.85
+        assert resp.input_tokens == 40 and resp.output_tokens == 25
+        # Auth header carries the key; key never appears in the response object.
+        _, kwargs = mock_client.post.call_args
+        assert kwargs["headers"]["Authorization"] == "Bearer test-key"
+
+    @pytest.mark.asyncio
+    async def test_graceful_fallback_on_error(self):
+        from src.services import ai_gateway
+
+        mock_client = AsyncMock()
+        mock_client.post.side_effect = RuntimeError("boom")
+        mock_client.__aenter__.return_value = mock_client
+        mock_client.__aexit__.return_value = False
+
+        with patch("src.config.settings.AI_BASE_URL", "https://example.com/v1"), \
+             patch("httpx.AsyncClient", return_value=mock_client):
+            resp = await ai_gateway._call_openai_compatible(
+                task_type=AITaskType.campaign_summary,
+                system_prompt="sys", user_message="user", max_tokens=256,
+            )
+        assert resp.confidence == 0.0
+        assert "unavailable" in resp.content.lower()
