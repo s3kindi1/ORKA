@@ -671,6 +671,51 @@ export async function deleteCalendarEvent(id: string): Promise<void> {
   await apiFetch(`/calendar-events/${id}`, { method: "DELETE" });
 }
 
+// ── Social intelligence ───────────────────────────────────────────────
+
+export interface SocialTopic {
+  id: string;
+  name: string;
+  keywords: string[];
+}
+
+export interface SentimentSummary {
+  topic_id: string;
+  days: number;
+  total_mentions: number;
+  sentiment: Record<string, number>;
+  share_of_voice: Record<string, number>;
+  is_crisis: boolean;
+  negative_pct: number;
+}
+
+export interface Competitor {
+  id: string;
+  name: string;
+  benchmarks: Record<string, unknown> | null;
+}
+
+export async function listTopics(): Promise<SocialTopic[]> {
+  return apiFetch<SocialTopic[]>("/social/topics");
+}
+
+export async function createTopic(body: { name: string; keywords: string[] }): Promise<{ id: string; name: string }> {
+  return apiFetch("/social/topics", { method: "POST", body: JSON.stringify(body) });
+}
+
+export async function getTopicSummary(topicId: string, days = 7): Promise<SentimentSummary> {
+  return apiFetch<SentimentSummary>(`/social/topics/${topicId}/summary?days=${days}`);
+}
+
+export async function listCompetitors(): Promise<Competitor[]> {
+  return apiFetch<Competitor[]>("/social/competitors");
+}
+
+export async function createCompetitor(name: string): Promise<{ id: string; name: string }> {
+  // Backend takes `name` as a query parameter.
+  return apiFetch(`/social/competitors?name=${encodeURIComponent(name)}`, { method: "POST" });
+}
+
 // ── Integrations ──────────────────────────────────────────────────────
 
 export type IntegrationProvider =
