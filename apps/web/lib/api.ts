@@ -671,6 +671,71 @@ export async function deleteCalendarEvent(id: string): Promise<void> {
   await apiFetch(`/calendar-events/${id}`, { method: "DELETE" });
 }
 
+// ── Custom Dashboards (§M4) ───────────────────────────────────────────
+
+export type WidgetType =
+  | "kpi_card" | "line_chart" | "bar_chart" | "pie_chart" | "table" | "map" | "text" | "image";
+export type DashboardVisibility = "private" | "team" | "org" | "template";
+
+export interface Dashboard {
+  id: string;
+  org_id: string;
+  owner_id: string;
+  title: string;
+  description: string | null;
+  visibility: DashboardVisibility;
+  team_id: string | null;
+  is_default: boolean;
+  refresh_interval: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WidgetPosition { x: number; y: number; w: number; h: number }
+
+export interface Widget {
+  id: string;
+  dashboard_id: string;
+  widget_type: WidgetType;
+  title: string | null;
+  position: WidgetPosition;
+  config: Record<string, unknown>;
+  created_at: string;
+}
+
+export async function listDashboards(): Promise<Dashboard[]> {
+  return apiFetch<Dashboard[]>("/dashboards");
+}
+export async function createDashboard(body: { title: string; description?: string; visibility?: DashboardVisibility }): Promise<Dashboard> {
+  return apiFetch<Dashboard>("/dashboards", { method: "POST", body: JSON.stringify(body) });
+}
+export async function getDashboard(id: string): Promise<Dashboard> {
+  return apiFetch<Dashboard>(`/dashboards/${id}`);
+}
+export async function deleteDashboard(id: string): Promise<void> {
+  await apiFetch(`/dashboards/${id}`, { method: "DELETE" });
+}
+export async function listWidgets(dashboardId: string): Promise<Widget[]> {
+  return apiFetch<Widget[]>(`/dashboards/${dashboardId}/widgets`);
+}
+export async function addWidget(dashboardId: string, body: {
+  widget_type: WidgetType; title?: string; position: WidgetPosition; config?: Record<string, unknown>;
+}): Promise<Widget> {
+  return apiFetch<Widget>(`/dashboards/${dashboardId}/widgets`, {
+    method: "POST", body: JSON.stringify({ ...body, config: body.config ?? {} }),
+  });
+}
+export async function updateWidget(dashboardId: string, widgetId: string, body: {
+  title?: string; position?: WidgetPosition; config?: Record<string, unknown>;
+}): Promise<Widget> {
+  return apiFetch<Widget>(`/dashboards/${dashboardId}/widgets/${widgetId}`, {
+    method: "PATCH", body: JSON.stringify(body),
+  });
+}
+export async function deleteWidget(dashboardId: string, widgetId: string): Promise<void> {
+  await apiFetch(`/dashboards/${dashboardId}/widgets/${widgetId}`, { method: "DELETE" });
+}
+
 // ── Onboarding (§M2) ──────────────────────────────────────────────────
 
 export type OnboardingStatus = "in_progress" | "completed" | "skipped_all";

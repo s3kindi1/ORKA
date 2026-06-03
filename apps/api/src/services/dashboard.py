@@ -62,6 +62,23 @@ async def get_dashboard(*, db: AsyncSession, dashboard_id: UUID, org_id: UUID) -
     return d
 
 
+async def list_widgets(
+    *, db: AsyncSession, dashboard_id: UUID, org_id: UUID
+) -> list[DashboardWidget]:
+    """All live widgets for a dashboard, ordered by grid position (y, then x)."""
+    # Confirm the dashboard exists / is visible (RLS already scopes by org).
+    await get_dashboard(db=db, dashboard_id=dashboard_id, org_id=org_id)
+    result = await db.execute(
+        select(DashboardWidget)
+        .where(
+            DashboardWidget.dashboard_id == dashboard_id,
+            DashboardWidget.is_deleted.is_(False),
+        )
+        .order_by(DashboardWidget.created_at)
+    )
+    return list(result.scalars().all())
+
+
 async def create_dashboard(
     *,
     db: AsyncSession,

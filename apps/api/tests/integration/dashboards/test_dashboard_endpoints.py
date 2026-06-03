@@ -106,3 +106,32 @@ async def test_delete_non_owner_returns_403(client: AsyncClient):
                 f"/api/v1/dashboards/{dashboard_id}", headers=_auth("analyst")
             )
     assert resp.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_list_widgets_returns_tree(client: AsyncClient):
+    """GET /dashboards/{id}/widgets returns the dashboard's widgets."""
+    from datetime import datetime, timezone
+    from src.models.dashboard import DashboardWidget, DashboardWidgetType
+
+    dash_id = uuid4()
+    w = MagicMock(spec=DashboardWidget)
+    w.id = uuid4()
+    w.dashboard_id = dash_id
+    w.widget_type = DashboardWidgetType.kpi_card
+    w.title = "Revenue"
+    w.position = {"x": 0, "y": 0, "w": 6, "h": 2}
+    w.config = {}
+    w.created_at = datetime.now(timezone.utc)
+
+    with patch("src.services.dashboard.list_widgets", new_callable=AsyncMock, return_value=[w]):
+        with patch("src.core.dependencies.get_db") as mock_db:
+            db_mock = AsyncMock()
+            mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
+            mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
+            resp = await client.get(f"/api/v1/dashboards/{dash_id}/widgets", headers=_auth("viewer"))
+    assert resp.status_code == 200
+    body = resp.json()
+    assert len(body) == 1
+    assert body[0]["widget_type"] == "kpi_card"
+    assert body[0]["position"]["w"] == 6

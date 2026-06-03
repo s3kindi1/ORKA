@@ -77,6 +77,12 @@ async def duplicate_dashboard(dashboard_id: UUID, ctx: AuthCtx, db: DB) -> Dashb
     return DashboardResponse.model_validate(d)
 
 
+@router.get("/{dashboard_id}/widgets", response_model=list[WidgetResponse])
+async def list_widgets(dashboard_id: UUID, ctx: AuthCtx, db: DB) -> list[WidgetResponse]:
+    widgets = await dash_svc.list_widgets(db=db, dashboard_id=dashboard_id, org_id=ctx.org_id)
+    return [WidgetResponse.model_validate(w) for w in widgets]
+
+
 @router.post("/{dashboard_id}/widgets", response_model=WidgetResponse, status_code=201)
 async def add_widget(
     dashboard_id: UUID, body: WidgetCreateRequest, ctx: AuthCtx, db: DB
