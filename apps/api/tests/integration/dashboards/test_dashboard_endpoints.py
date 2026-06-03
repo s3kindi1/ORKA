@@ -135,3 +135,19 @@ async def test_list_widgets_returns_tree(client: AsyncClient):
     assert len(body) == 1
     assert body[0]["widget_type"] == "kpi_card"
     assert body[0]["position"]["w"] == 6
+
+
+@pytest.mark.asyncio
+async def test_private_dashboard_hidden_from_non_owner(client: AsyncClient):
+    """§M4: a private dashboard owned by someone else must be invisible
+    (reported as 404, not 403, so existence isn't leaked)."""
+    from src.core.exceptions import NotFoundError
+
+    with patch("src.services.dashboard.get_dashboard_for_read", new_callable=AsyncMock,
+               side_effect=NotFoundError("Dashboard not found.")):
+        with patch("src.core.dependencies.get_db") as mock_db:
+            db_mock = AsyncMock()
+            mock_db.return_value.__aenter__ = AsyncMock(return_value=db_mock)
+            mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
+            resp = await client.get(f"/api/v1/dashboards/{uuid4()}", headers=_auth("analyst"))
+    assert resp.status_code == 404

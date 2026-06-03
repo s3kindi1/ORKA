@@ -28,6 +28,7 @@ async def list_dashboards(
     offset: int = Query(default=0, ge=0),
 ) -> list[DashboardResponse]:
     items = await dash_svc.list_dashboards(db=db, org_id=ctx.org_id, user_id=ctx.user_id,
+                                           is_super_admin=ctx.is_super_admin,
                                            limit=limit, offset=offset)
     return [DashboardResponse.model_validate(d) for d in items]
 
@@ -46,7 +47,10 @@ async def create_dashboard(body: DashboardCreateRequest, ctx: AuthCtx, db: DB) -
 @router.get("/{dashboard_id}", response_model=DashboardResponse)
 async def get_dashboard(dashboard_id: UUID, ctx: AuthCtx, db: DB) -> DashboardResponse:
     return DashboardResponse.model_validate(
-        await dash_svc.get_dashboard(db=db, dashboard_id=dashboard_id, org_id=ctx.org_id)
+        await dash_svc.get_dashboard_for_read(
+            db=db, dashboard_id=dashboard_id, org_id=ctx.org_id,
+            user_id=ctx.user_id, is_super_admin=ctx.is_super_admin,
+        )
     )
 
 
@@ -79,7 +83,10 @@ async def duplicate_dashboard(dashboard_id: UUID, ctx: AuthCtx, db: DB) -> Dashb
 
 @router.get("/{dashboard_id}/widgets", response_model=list[WidgetResponse])
 async def list_widgets(dashboard_id: UUID, ctx: AuthCtx, db: DB) -> list[WidgetResponse]:
-    widgets = await dash_svc.list_widgets(db=db, dashboard_id=dashboard_id, org_id=ctx.org_id)
+    widgets = await dash_svc.list_widgets(
+        db=db, dashboard_id=dashboard_id, org_id=ctx.org_id,
+        user_id=ctx.user_id, is_super_admin=ctx.is_super_admin,
+    )
     return [WidgetResponse.model_validate(w) for w in widgets]
 
 

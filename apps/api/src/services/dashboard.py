@@ -8,7 +8,7 @@ from typing import Optional
 from uuid import UUID
 
 import structlog
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import ForbiddenError, NotFoundError, ValidationError
@@ -39,20 +39,24 @@ def _validate_widget_config(config: dict) -> None:
 
 
 async def list_dashboards(
-    *, db: AsyncSession, org_id: UUID, user_id: UUID, limit: int = 25, offset: int = 0,
+    *, db: AsyncSession, org_id: UUID, user_id: UUID, is_super_admin: bool = False,
+    limit: int = 25, offset: int = 0,
 ) -> list[Dashboard]:
-    q = (
-        select(Dashboard)
-        .where(Dashboard.org_id == org_id, Dashboard.is_deleted.is_(False))
-        .limit(min(limit, 100))
-        .offset(offset)
-        .order_by(Dashboard.updated_at.desc())
-    )
+    q = select(Dashboard).where(Dashboard.org_id == org_id, Dashboard.is_deleted.is_(False))
+    # Private dashboards are visible only to their owner (super_admin sees all).
+    if not is_super_admin:
+        q = q.where(
+            or_(Dashboard.visibility != DashboardVisibility.private,
+                Dashboard.owner_id == user_id)
+        )
+    q = q.limit(min(limit, 100)).offset(offset).order_by(Dashboard.updated_at.desc())
     result = await db.execute(q)
     return list(result.scalars().all())
 
 
 async def get_dashboard(*, db: AsyncSession, dashboard_id: UUID, org_id: UUID) -> Dashboard:
+    """Internal fetch (org-scoped via RLS). Mutating callers enforce ownership
+    separately; read endpoints must use get_dashboard_for_read for visibility."""
     result = await db.execute(
         select(Dashboard).where(Dashboard.id == dashboard_id, Dashboard.is_deleted.is_(False))
     )
@@ -62,12 +66,33 @@ async def get_dashboard(*, db: AsyncSession, dashboard_id: UUID, org_id: UUID) -
     return d
 
 
+async def get_dashboard_for_read(
+    *, db: AsyncSession, dashboard_id: UUID, org_id: UUID,
+    user_id: UUID, is_super_admin: bool = False,
+) -> Dashboard:
+    """Fetch a dashboard for viewing, enforcing private-visibility (§M4).
+    A private dashboard owned by someone else is reported as not-found so its
+    existence is not leaked to same-org non-owners."""
+    d = await get_dashboard(db=db, dashboard_id=dashboard_id, org_id=org_id)
+    if (
+        d.visibility == DashboardVisibility.private
+        and d.owner_id != user_id
+        and not is_super_admin
+    ):
+        raise NotFoundError("Dashboard not found.")
+    return d
+
+
 async def list_widgets(
-    *, db: AsyncSession, dashboard_id: UUID, org_id: UUID
+    *, db: AsyncSession, dashboard_id: UUID, org_id: UUID,
+    user_id: UUID, is_super_admin: bool = False,
 ) -> list[DashboardWidget]:
     """All live widgets for a dashboard, ordered by grid position (y, then x)."""
-    # Confirm the dashboard exists / is visible (RLS already scopes by org).
-    await get_dashboard(db=db, dashboard_id=dashboard_id, org_id=org_id)
+    # Enforce private-dashboard visibility before exposing widget data.
+    await get_dashboard_for_read(
+        db=db, dashboard_id=dashboard_id, org_id=org_id,
+        user_id=user_id, is_super_admin=is_super_admin,
+    )
     result = await db.execute(
         select(DashboardWidget)
         .where(
