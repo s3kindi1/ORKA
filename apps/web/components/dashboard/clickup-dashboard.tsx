@@ -65,7 +65,7 @@ const AVATAR_GRAD = ["from-violet-500 to-fuchsia-500", "from-emerald-500 to-teal
 
 const money = (n: number, c = "OMR") => `${c} ${n.toLocaleString()}`;
 const initials = (name: string) => name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-const card = "rounded-2xl border border-gray-200/80 bg-white shadow-sm";
+const card = "rounded-2xl border border-black/[0.05] bg-white shadow-apple";
 
 // ── Sparkline ─────────────────────────────────────────────────────────
 
@@ -132,14 +132,14 @@ export function ClickUpDashboard() {
   return (
     <div className="space-y-4">
       {/* HERO */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 via-violet-600 to-fuchsia-600 p-6 text-white shadow-lg">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-500 via-violet-500 to-fuchsia-500 p-7 text-white shadow-apple-lg">
         <div className="absolute -right-8 -top-10 h-44 w-44 rounded-full bg-white/10 blur-2xl" />
         <div className="absolute -bottom-12 right-24 h-40 w-40 rounded-full bg-fuchsia-300/20 blur-2xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="flex items-center gap-1.5 text-xs font-medium text-white/70"><Sparkles size={13} /> {today}</p>
-            <h1 className="mt-1 text-2xl font-bold">{greeting} 👋</h1>
-            <p className="mt-0.5 text-sm text-white/80">Here's what's moving across your spaces today.</p>
+            <h1 className="mt-1 text-3xl font-semibold tracking-tight">{greeting}</h1>
+            <p className="mt-1 text-sm text-white/80">Here's what's moving across your spaces today.</p>
           </div>
           <div className="flex gap-6">
             {[["Active", "7"], ["Pending", "3"], ["Budget used", `${pct}%`]].map(([l, v]) => (

@@ -58,12 +58,12 @@ export function TopNav({ title }: { title: string }) {
     : "?";
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-4 border-b border-gray-200 bg-white px-6">
-      <h1 className="flex-1 text-sm font-semibold text-gray-900">{title}</h1>
+    <header className="glass sticky top-0 z-30 flex h-14 shrink-0 items-center gap-4 border-b border-black/[0.06] px-7">
+      <h1 className="flex-1 text-[19px] font-semibold tracking-tight text-gray-900">{title}</h1>
 
       <Link
         href="/notifications"
-        className="relative rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
+        className="relative rounded-full p-1.5 text-gray-400 transition-colors hover:bg-black/[0.05] hover:text-gray-700"
       >
         <Bell size={17} className={pulse ? "animate-[wiggle_0.4s_ease-in-out]" : ""} />
         {count != null && count > 0 && (
@@ -75,7 +75,7 @@ export function TopNav({ title }: { title: string }) {
         )}
       </Link>
 
-      <div className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-100 text-xs font-semibold text-violet-700">
+      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-xs font-semibold text-white shadow-sm">
         {initials}
       </div>
 

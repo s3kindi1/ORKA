@@ -8,6 +8,7 @@ import { getToken } from "@/lib/api";
 
 const TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
+  "/spaces": "Spaces",
   "/campaigns": "Campaigns",
   "/budgets": "Budgets",
   "/influencers": "Influencers",
@@ -37,8 +38,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <Sidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
         <TopNav title={getTitle(pathname)} />
-        <main className="flex-1 overflow-y-auto bg-[#f5f6fa] p-6">
-          {children}
+        <main className="flex-1 overflow-y-auto bg-[#f5f5f7] px-7 py-7 scrollbar-thin">
+          <div className="mx-auto max-w-6xl">{children}</div>
         </main>
       </div>
     </div>

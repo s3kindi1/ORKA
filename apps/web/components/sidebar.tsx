@@ -39,33 +39,33 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="flex h-full w-60 flex-col bg-[#1e1f26]">
+    <aside className="glass flex h-full w-60 flex-col border-r border-black/[0.06]">
       {/* Logo */}
-      <div className="flex h-14 items-center gap-2.5 px-5 border-b border-white/5">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-600">
+      <div className="flex h-14 items-center gap-2.5 px-5">
+        <div className="flex h-7 w-7 items-center justify-center rounded-[9px] bg-gradient-to-br from-violet-500 to-fuchsia-500 shadow-sm">
           <Zap size={14} className="text-white" />
         </div>
-        <span className="text-sm font-semibold text-white tracking-tight">ORKA</span>
-        <span className="ml-auto rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-400 ring-1 ring-violet-400/30">
+        <span className="text-[15px] font-semibold tracking-tight text-gray-900">ORKA</span>
+        <span className="ml-auto rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-600 ring-1 ring-violet-200">
           Beta
         </span>
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-0.5 scrollbar-thin">
+      <nav className="flex-1 overflow-y-auto px-2.5 py-2 space-y-0.5 scrollbar-thin">
         {NAV.map(({ label, href, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(href + "/");
           return (
             <Link
               key={href}
               href={href}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
+              className={`flex items-center gap-3 rounded-[10px] px-3 py-2 text-[13px] font-medium transition-all ${
                 active
-                  ? "bg-violet-600/20 text-violet-300"
-                  : "text-[#9ca3b0] hover:bg-white/5 hover:text-white"
+                  ? "bg-black/[0.06] text-gray-900"
+                  : "text-gray-500 hover:bg-black/[0.04] hover:text-gray-900"
               }`}
             >
-              <Icon size={15} className={active ? "text-violet-400" : ""} />
+              <Icon size={16} className={active ? "text-violet-600" : "text-gray-400"} />
               {label}
             </Link>
           );
@@ -73,12 +73,12 @@ export function Sidebar() {
       </nav>
 
       {/* Sign out */}
-      <div className="border-t border-white/5 p-2">
+      <div className="p-2.5">
         <button
           onClick={handleSignOut}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-[#9ca3b0] hover:bg-white/5 hover:text-white transition-colors"
+          className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-[13px] font-medium text-gray-500 hover:bg-black/[0.04] hover:text-gray-900 transition-colors"
         >
-          <LogOut size={15} />
+          <LogOut size={16} className="text-gray-400" />
           Sign out
         </button>
       </div>
