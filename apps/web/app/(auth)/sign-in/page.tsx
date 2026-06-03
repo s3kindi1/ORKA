@@ -1,30 +1,45 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { signIn, setToken } from "@/lib/api";
-import { Zap } from "lucide-react";
+import { signIn, setToken, OrkaError } from "@/lib/api";
+import { Zap, ShieldCheck } from "lucide-react";
 
 const schema = z.object({
   email: z.string().email("Enter a valid email"),
   password: z.string().min(1, "Password is required"),
+  mfa_code: z.string().optional(),
 });
 type Fields = z.infer<typeof schema>;
 
 export default function SignInPage() {
   const router = useRouter();
+  const [mfaRequired, setMfaRequired] = useState(false);
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<Fields>({ resolver: zodResolver(schema) });
 
   async function onSubmit(data: Fields) {
     try {
-      const tokens = await signIn(data);
+      const tokens = await signIn({
+        email: data.email,
+        password: data.password,
+        ...(data.mfa_code ? { mfa_code: data.mfa_code } : {}),
+      });
       setToken(tokens.access_token);
       router.push("/dashboard");
       router.refresh();
     } catch (err: unknown) {
+      // Backend asks for a 2FA code → reveal the MFA field and prompt for it.
+      if (err instanceof OrkaError && err.code === "mfa_required") {
+        setMfaRequired(true);
+        setError("root", {
+          message: data.mfa_code ? "Invalid code — try again." : "Enter your 6-digit authenticator code.",
+        });
+        return;
+      }
       setError("root", { message: err instanceof Error ? err.message : "Sign-in failed." });
     }
   }
@@ -54,6 +69,18 @@ export default function SignInPage() {
             className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 shadow-sm focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20" />
           {errors.password && <p className="mt-1 text-xs text-red-500">{errors.password.message}</p>}
         </div>
+
+        {mfaRequired && (
+          <div>
+            <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700">
+              <ShieldCheck size={13} className="text-violet-500" /> Authenticator code
+            </label>
+            <input {...register("mfa_code")} inputMode="numeric" autoComplete="one-time-code" autoFocus
+              placeholder="123456" maxLength={8}
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm tracking-widest text-gray-900 placeholder-gray-400 shadow-sm focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20" />
+            <p className="mt-1 text-xs text-gray-400">Enter the 6-digit code from your authenticator app.</p>
+          </div>
+        )}
 
         {errors.root && (
           <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-sm text-red-600">

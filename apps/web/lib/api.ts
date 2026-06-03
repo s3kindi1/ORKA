@@ -153,6 +153,7 @@ export async function signUp(body: {
 export async function signIn(body: {
   email: string;
   password: string;
+  mfa_code?: string;
 }): Promise<AuthTokens> {
   const tokens = await apiFetch<AuthTokens>("/auth/signin", {
     method: "POST",
