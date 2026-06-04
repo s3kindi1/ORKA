@@ -206,7 +206,6 @@ type TrendPoint = { date: string; paid: number; organic: number };
 type TimeRange = "90d" | "30d" | "7d";
 const chartConfig = {
   paid: { label: "Paid media", color: "#2563eb" },
-  organic: { label: "Organic", color: "#0f766e" },
 } satisfies ChartConfig;
 
 function dateLabel(value: string) {
@@ -224,16 +223,13 @@ function AreaChart({ data }: { data: TrendPoint[] }) {
 
   const w = 760, h = 250, padX = 24, padTop = 18, padBottom = 34;
   const chartH = h - padTop - padBottom;
-  const max = Math.max(...filtered.map((d) => d.paid + d.organic), 1);
+  const max = Math.max(...filtered.map((d) => d.paid), 1);
   const x = (i: number) => padX + (i / Math.max(1, filtered.length - 1)) * (w - padX * 2);
   const y = (v: number) => padTop + chartH - (v / max) * chartH;
-  const paidPts = filtered.map((d, i) => [x(i), y(d.paid + d.organic)] as const);
-  const organicPts = filtered.map((d, i) => [x(i), y(d.organic)] as const);
+  const paidPts = filtered.map((d, i) => [x(i), y(d.paid)] as const);
   const baseline = y(0);
   const paidLine = smoothPath(paidPts);
-  const organicLine = smoothPath(organicPts);
   const paidArea = `${paidLine} L ${w - padX},${baseline} L ${padX},${baseline} Z`;
-  const organicArea = `${organicLine} L ${w - padX},${baseline} L ${padX},${baseline} Z`;
   const ticks = [0, Math.floor((filtered.length - 1) / 2), filtered.length - 1].filter((v, i, a) => v >= 0 && a.indexOf(v) === i);
   const hover = hoverIndex == null ? null : filtered[hoverIndex];
   const hoverX = hoverIndex == null ? null : x(hoverIndex);
@@ -243,7 +239,7 @@ function AreaChart({ data }: { data: TrendPoint[] }) {
       <CardHeader className="flex-row items-center justify-between gap-3 space-y-0 border-b border-gray-100 py-4">
         <div>
           <CardTitle>Spend trend</CardTitle>
-          <CardDescription>Paid and organic activity over time</CardDescription>
+          <CardDescription>Paid media spend over time</CardDescription>
         </div>
         <Select value={timeRange} onValueChange={(value) => setTimeRange(value as TimeRange)} ariaLabel="Select time range">
           <SelectTrigger className="w-[160px]">
@@ -268,18 +264,12 @@ function AreaChart({ data }: { data: TrendPoint[] }) {
                 <stop offset="5%" stopColor="var(--color-paid)" stopOpacity="0.28" />
                 <stop offset="95%" stopColor="var(--color-paid)" stopOpacity="0.04" />
               </linearGradient>
-              <linearGradient id="organicFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="var(--color-organic)" stopOpacity="0.22" />
-                <stop offset="95%" stopColor="var(--color-organic)" stopOpacity="0.03" />
-              </linearGradient>
             </defs>
             {[0.25, 0.5, 0.75].map((g) => (
               <line key={g} x1={padX} x2={w - padX} y1={padTop + g * chartH} y2={padTop + g * chartH} stroke="#f1f5f9" strokeWidth="1" />
             ))}
             <path d={paidArea} fill="url(#paidFill)" />
-            <path d={organicArea} fill="url(#organicFill)" />
             <path d={paidLine} fill="none" stroke="var(--color-paid)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            <path d={organicLine} fill="none" stroke="var(--color-organic)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
             {ticks.map((i) => (
               <text key={i} x={x(i)} y={h - 8} textAnchor={i === 0 ? "start" : i === filtered.length - 1 ? "end" : "middle"} fill="#9ca3af" fontSize="11">
                 {dateLabel(filtered[i]!.date)}
@@ -299,13 +289,12 @@ function AreaChart({ data }: { data: TrendPoint[] }) {
             {hover && hoverX != null && (
               <>
                 <line x1={hoverX} x2={hoverX} y1={padTop} y2={baseline} stroke="#d1d5db" strokeDasharray="4 4" />
-                <circle cx={hoverX} cy={y(hover.paid + hover.organic)} r="3.5" fill="var(--color-paid)" stroke="white" strokeWidth="2" />
-                <circle cx={hoverX} cy={y(hover.organic)} r="3.5" fill="var(--color-organic)" stroke="white" strokeWidth="2" />
+                <circle cx={hoverX} cy={y(hover.paid)} r="3.5" fill="var(--color-paid)" stroke="white" strokeWidth="2" />
               </>
             )}
           </svg>
         </ChartContainer>
-        <ChartLegend config={chartConfig} keys={["paid", "organic"]} className="mt-2 px-2" />
+        <ChartLegend config={chartConfig} keys={["paid"]} className="mt-2 px-2" />
       {hover && hoverX != null && (
         <ChartTooltip
           className="top-20"
@@ -313,7 +302,6 @@ function AreaChart({ data }: { data: TrendPoint[] }) {
         >
           <p className="font-medium text-gray-900">{dateLabel(hover.date)}</p>
           <p className="mt-1 text-blue-600">Paid media: {hover.paid}</p>
-          <p className="text-teal-700">Organic: {hover.organic}</p>
         </ChartTooltip>
       )}
       </CardContent>
