@@ -184,23 +184,7 @@ function Spark({ data, stroke }: { data: number[]; stroke: string }) {
   );
 }
 
-// Catmull-Rom → cubic-Bézier: a smooth path through the points.
-function smoothPath(pts: readonly (readonly [number, number])[]): string {
-  if (pts.length < 2) return "";
-  const d = [`M ${pts[0]![0].toFixed(1)},${pts[0]![1].toFixed(1)}`];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] ?? pts[i]!;
-    const p1 = pts[i]!;
-    const p2 = pts[i + 1]!;
-    const p3 = pts[i + 2] ?? p2;
-    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
-    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
-    d.push(`C ${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`);
-  }
-  return d.join(" ");
-}
-
-// ── Interactive area chart ───────────────────────────────────────────
+// ── Interactive bar chart ────────────────────────────────────────────
 
 type TrendPoint = { date: string; paid: number; organic: number };
 type TimeRange = "90d" | "30d" | "7d";
@@ -212,7 +196,7 @@ function dateLabel(value: string) {
   return new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-function AreaChart({ data }: { data: TrendPoint[] }) {
+function SpendBarChart({ data }: { data: TrendPoint[] }) {
   const [timeRange, setTimeRange] = useState<TimeRange>("90d");
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const days = timeRange === "7d" ? 7 : timeRange === "30d" ? 30 : 90;
@@ -224,12 +208,10 @@ function AreaChart({ data }: { data: TrendPoint[] }) {
   const w = 760, h = 250, padX = 24, padTop = 18, padBottom = 34;
   const chartH = h - padTop - padBottom;
   const max = Math.max(...filtered.map((d) => d.paid), 1);
-  const x = (i: number) => padX + (i / Math.max(1, filtered.length - 1)) * (w - padX * 2);
-  const y = (v: number) => padTop + chartH - (v / max) * chartH;
-  const paidPts = filtered.map((d, i) => [x(i), y(d.paid)] as const);
-  const baseline = y(0);
-  const paidLine = smoothPath(paidPts);
-  const paidArea = `${paidLine} L ${w - padX},${baseline} L ${padX},${baseline} Z`;
+  const slot = (w - padX * 2) / Math.max(1, filtered.length);
+  const barW = Math.max(1.5, slot * 0.62);
+  const x = (i: number) => padX + i * slot + slot / 2; // slot centre
+  const baseline = padTop + chartH;
   const ticks = [0, Math.floor((filtered.length - 1) / 2), filtered.length - 1].filter((v, i, a) => v >= 0 && a.indexOf(v) === i);
   const hover = hoverIndex == null ? null : filtered[hoverIndex];
   const hoverX = hoverIndex == null ? null : x(hoverIndex);
@@ -259,39 +241,28 @@ function AreaChart({ data }: { data: TrendPoint[] }) {
             className="h-full w-full"
             onMouseLeave={() => setHoverIndex(null)}
           >
-            <defs>
-              <linearGradient id="paidFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="var(--color-paid)" stopOpacity="0.28" />
-                <stop offset="95%" stopColor="var(--color-paid)" stopOpacity="0.04" />
-              </linearGradient>
-            </defs>
             {[0.25, 0.5, 0.75].map((g) => (
               <line key={g} x1={padX} x2={w - padX} y1={padTop + g * chartH} y2={padTop + g * chartH} stroke="#f1f5f9" strokeWidth="1" />
             ))}
-            <path d={paidArea} fill="url(#paidFill)" />
-            <path d={paidLine} fill="none" stroke="var(--color-paid)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Bars */}
+            {filtered.map((d, i) => {
+              const bh = Math.max(0, (d.paid / max) * chartH);
+              return (
+                <rect key={i} x={x(i) - barW / 2} y={baseline - bh} width={barW} height={bh}
+                  rx={Math.min(2.5, barW / 2)} fill="var(--color-paid)"
+                  opacity={hoverIndex == null || hoverIndex === i ? 1 : 0.45} />
+              );
+            })}
             {ticks.map((i) => (
               <text key={i} x={x(i)} y={h - 8} textAnchor={i === 0 ? "start" : i === filtered.length - 1 ? "end" : "middle"} fill="#9ca3af" fontSize="11">
                 {dateLabel(filtered[i]!.date)}
               </text>
             ))}
+            {/* Hover hit-areas (one per slot) */}
             {filtered.map((_, i) => (
-              <rect
-                key={i}
-                x={x(i) - (w - padX * 2) / Math.max(1, filtered.length - 1) / 2}
-                y={0}
-                width={(w - padX * 2) / Math.max(1, filtered.length - 1)}
-                height={h}
-                fill="transparent"
-                onMouseEnter={() => setHoverIndex(i)}
-              />
+              <rect key={`h${i}`} x={padX + i * slot} y={0} width={slot} height={h}
+                fill="transparent" onMouseEnter={() => setHoverIndex(i)} />
             ))}
-            {hover && hoverX != null && (
-              <>
-                <line x1={hoverX} x2={hoverX} y1={padTop} y2={baseline} stroke="#d1d5db" strokeDasharray="4 4" />
-                <circle cx={hoverX} cy={y(hover.paid)} r="3.5" fill="var(--color-paid)" stroke="white" strokeWidth="2" />
-              </>
-            )}
           </svg>
         </ChartContainer>
         <ChartLegend config={chartConfig} keys={["paid"]} className="mt-2 px-2" />
@@ -384,7 +355,7 @@ export function ClickUpDashboard() {
       {/* Spend trend + status donut */}
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <AreaChart data={SPEND_TREND} />
+          <SpendBarChart data={SPEND_TREND} />
         </Card>
 
         <div className={card}>
