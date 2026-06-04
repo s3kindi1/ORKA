@@ -184,32 +184,66 @@ function Spark({ data, stroke }: { data: number[]; stroke: string }) {
   );
 }
 
-// ── Interactive bar chart ────────────────────────────────────────────
+// ── Stacked bar chart: campaign paid-media per day ───────────────────
+// Dummy: each day lists the campaigns running paid media (0–3). Days with no
+// paid media are skipped; days with 2–3 campaigns split into stacked sections.
 
-type TrendPoint = { date: string; paid: number; organic: number };
+const PAID_CAMPAIGNS = [
+  { key: "ramadan", label: "Ramadan Campaign", color: "#2563eb" },
+  { key: "summer", label: "Summer Sale", color: "#0ea5e9" },
+  { key: "influencer", label: "Influencer Push", color: "#7c3aed" },
+] as const;
+
+type DayStack = { date: string; segs: { key: string; value: number }[] };
 type TimeRange = "90d" | "30d" | "7d";
+
 const chartConfig = {
-  paid: { label: "Paid media", color: "#2563eb" },
+  ramadan: { label: "Ramadan Campaign", color: "#2563eb" },
+  summer: { label: "Summer Sale", color: "#0ea5e9" },
+  influencer: { label: "Influencer Push", color: "#7c3aed" },
 } satisfies ChartConfig;
+const CAMP_COLOR: Record<string, string> = Object.fromEntries(PAID_CAMPAIGNS.map((c) => [c.key, c.color]));
+const CAMP_LABEL: Record<string, string> = Object.fromEntries(PAID_CAMPAIGNS.map((c) => [c.key, c.label]));
+
+const _pad = (n: number) => String(n).padStart(2, "0");
+const _rand = (i: number) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+
+// 90 deterministic days ending 2024-06-30.
+const PAID_BY_DAY: DayStack[] = (() => {
+  const out: DayStack[] = [];
+  const end = new Date("2024-06-30T00:00:00");
+  for (let d = 89; d >= 0; d--) {
+    const day = new Date(end); day.setDate(end.getDate() - d);
+    const iso = `${day.getFullYear()}-${_pad(day.getMonth() + 1)}-${_pad(day.getDate())}`;
+    const segs: { key: string; value: number }[] = [];
+    PAID_CAMPAIGNS.forEach((c, ci) => {
+      if (_rand(d * 3 + ci) > 0.42) segs.push({ key: c.key, value: 30 + Math.round(_rand(d * 3 + ci + 100) * 170) });
+    });
+    out.push({ date: iso, segs });
+  }
+  return out;
+})();
 
 function dateLabel(value: string) {
   return new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-function SpendBarChart({ data }: { data: TrendPoint[] }) {
+function SpendBarChart({ data }: { data: DayStack[] }) {
   const [timeRange, setTimeRange] = useState<TimeRange>("90d");
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const days = timeRange === "7d" ? 7 : timeRange === "30d" ? 30 : 90;
   const referenceDate = new Date(data[data.length - 1]?.date ?? "2024-06-30");
   const startDate = new Date(referenceDate);
   startDate.setDate(startDate.getDate() - days);
-  const filtered = data.filter((item) => new Date(item.date) >= startDate);
+  // Only days with at least one paid-media campaign.
+  const filtered = data.filter((d) => new Date(d.date) >= startDate && d.segs.length > 0);
 
   const w = 760, h = 250, padX = 24, padTop = 18, padBottom = 34;
   const chartH = h - padTop - padBottom;
-  const max = Math.max(...filtered.map((d) => d.paid), 1);
+  const total = (d: DayStack) => d.segs.reduce((s, x) => s + x.value, 0);
+  const max = Math.max(...filtered.map(total), 1);
   const slot = (w - padX * 2) / Math.max(1, filtered.length);
-  const barW = Math.max(1.5, slot * 0.62);
+  const barW = Math.max(2, slot * 0.64);
   const x = (i: number) => padX + i * slot + slot / 2; // slot centre
   const baseline = padTop + chartH;
   const ticks = [0, Math.floor((filtered.length - 1) / 2), filtered.length - 1].filter((v, i, a) => v >= 0 && a.indexOf(v) === i);
@@ -220,8 +254,8 @@ function SpendBarChart({ data }: { data: TrendPoint[] }) {
     <>
       <CardHeader className="flex-row items-center justify-between gap-3 space-y-0 border-b border-gray-100 py-4">
         <div>
-          <CardTitle>Spend trend</CardTitle>
-          <CardDescription>Paid media spend over time</CardDescription>
+          <CardTitle>Campaign paid media</CardTitle>
+          <CardDescription>Daily paid spend, split by campaign</CardDescription>
         </div>
         <Select value={timeRange} onValueChange={(value) => setTimeRange(value as TimeRange)} ariaLabel="Select time range">
           <SelectTrigger className="w-[160px]">
@@ -244,13 +278,21 @@ function SpendBarChart({ data }: { data: TrendPoint[] }) {
             {[0.25, 0.5, 0.75].map((g) => (
               <line key={g} x1={padX} x2={w - padX} y1={padTop + g * chartH} y2={padTop + g * chartH} stroke="#f1f5f9" strokeWidth="1" />
             ))}
-            {/* Bars */}
+            {/* Stacked bars — one section per campaign with paid media that day */}
             {filtered.map((d, i) => {
-              const bh = Math.max(0, (d.paid / max) * chartH);
+              let yTop = baseline;
               return (
-                <rect key={i} x={x(i) - barW / 2} y={baseline - bh} width={barW} height={bh}
-                  rx={Math.min(2.5, barW / 2)} fill="var(--color-paid)"
-                  opacity={hoverIndex == null || hoverIndex === i ? 1 : 0.45} />
+                <g key={i} opacity={hoverIndex == null || hoverIndex === i ? 1 : 0.4}>
+                  {d.segs.map((seg, si) => {
+                    const segH = Math.max(0.5, (seg.value / max) * chartH);
+                    yTop -= segH;
+                    const isTop = si === d.segs.length - 1;
+                    return (
+                      <rect key={si} x={x(i) - barW / 2} y={yTop} width={barW} height={segH}
+                        rx={isTop ? Math.min(2.5, barW / 2) : 0} fill={CAMP_COLOR[seg.key]} />
+                    );
+                  })}
+                </g>
               );
             })}
             {ticks.map((i) => (
@@ -265,14 +307,20 @@ function SpendBarChart({ data }: { data: TrendPoint[] }) {
             ))}
           </svg>
         </ChartContainer>
-        <ChartLegend config={chartConfig} keys={["paid"]} className="mt-2 px-2" />
+        <ChartLegend config={chartConfig} keys={["ramadan", "summer", "influencer"]} className="mt-2 px-2" />
       {hover && hoverX != null && (
         <ChartTooltip
-          className="top-20"
-          style={{ left: `min(calc(${(hoverX / w) * 100}% + 8px), calc(100% - 150px))` }}
+          className="top-16"
+          style={{ left: `min(calc(${(hoverX / w) * 100}% + 8px), calc(100% - 170px))` }}
         >
           <p className="font-medium text-gray-900">{dateLabel(hover.date)}</p>
-          <p className="mt-1 text-blue-600">Paid media: {hover.paid}</p>
+          {hover.segs.map((seg) => (
+            <p key={seg.key} className="mt-0.5 flex items-center gap-1.5 text-gray-600">
+              <span className="h-2 w-2 rounded-full" style={{ background: CAMP_COLOR[seg.key] }} />
+              {CAMP_LABEL[seg.key]}: {seg.value}
+            </p>
+          ))}
+          <p className="mt-1 border-t border-gray-100 pt-1 font-medium text-gray-900">Total: {total(hover)}</p>
         </ChartTooltip>
       )}
       </CardContent>
@@ -355,7 +403,7 @@ export function ClickUpDashboard() {
       {/* Spend trend + status donut */}
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <SpendBarChart data={SPEND_TREND} />
+          <SpendBarChart data={PAID_BY_DAY} />
         </Card>
 
         <div className={card}>
