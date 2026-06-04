@@ -1,3 +1,4 @@
+
 # CLAUDE.md — GCC Marketing Intelligence Platform
 
 > **This file is the operating manual and single source of truth for the coding agent (Claude Code) building this platform.**
