@@ -234,47 +234,73 @@ export function ClickUpDashboard() {
         </div>
       </div>
 
-      {/* Budget allocation — split across spaces (real data) */}
+      {/* Budget allocation — how the org budget is split across spaces (real) */}
       <div className={`${card} p-6`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Budget allocation</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Total budget</p>
             <p className="mt-1 text-[40px] font-semibold leading-none tracking-tight text-gray-900">
               {orgTotal.toLocaleString()}<span className="ml-1.5 align-top text-base font-medium text-gray-300">OMR</span>
             </p>
           </div>
-          <div className="text-right">
-            <p className="text-2xl font-semibold tracking-tight text-gray-900">{budgetPct}<span className="text-base text-gray-400">%</span></p>
-            <p className="text-[11px] text-gray-400">spent</p>
+          <div className="flex gap-6 text-right">
+            <div>
+              <p className="text-2xl font-semibold tracking-tight text-gray-900">{money(orgSpent)}</p>
+              <p className="text-[11px] text-gray-400">{budgetPct}% spent</p>
+            </div>
+            <div>
+              <p className="text-2xl font-semibold tracking-tight text-gray-900">{money(Math.max(0, orgTotal - orgSpent))}</p>
+              <p className="text-[11px] text-gray-400">remaining</p>
+            </div>
           </div>
         </div>
 
         {spaceBudgets.length > 0 ? (
           <>
-            {/* Split bar — each space's share of the org budget */}
-            <div className="mt-4 flex h-3 w-full overflow-hidden rounded-full bg-gray-100">
-              {spaceBudgets.map((s, i) => (
-                <div key={s.space_id} className="h-full first:rounded-l-full last:rounded-r-full"
-                  style={{ width: `${(Number(s.total_amount) / orgTotal) * 100}%`, background: SPACE_COLORS[i % SPACE_COLORS.length] }}
-                  title={`${s.name}: ${money(Number(s.total_amount))}`} />
-              ))}
+            {/* Allocation split — each space's SHARE of the total budget */}
+            <p className="mb-1.5 mt-5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">How the budget is split</p>
+            <div className="flex h-7 w-full overflow-hidden rounded-lg bg-gray-100">
+              {spaceBudgets.map((s, i) => {
+                const sharePct = (Number(s.total_amount) / orgTotal) * 100;
+                const color = SPACE_COLORS[i % SPACE_COLORS.length];
+                return (
+                  <div key={s.space_id}
+                    className="flex h-full items-center justify-center overflow-hidden text-[10px] font-semibold text-white"
+                    style={{ width: `${sharePct}%`, background: color }}
+                    title={`${s.name}: ${money(Number(s.total_amount))} (${Math.round(sharePct)}% of total)`}>
+                    {sharePct >= 9 ? `${Math.round(sharePct)}%` : ""}
+                  </div>
+                );
+              })}
             </div>
-            {/* Per-space allocation rows (click to manage) */}
-            <div className="mt-4 space-y-1.5">
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Split by space</p>
+
+            {/* Per-space breakdown: share of total + spend within the space */}
+            <div className="mt-4 space-y-2">
               {spaceBudgets.map((s, i) => {
                 const t = Number(s.total_amount), spent = Number(s.spent_amount);
+                const sharePct = Math.round((t / orgTotal) * 100);
                 const color = SPACE_COLORS[i % SPACE_COLORS.length];
                 return (
                   <Link key={s.space_id} href={`/spaces/${s.space_id}`}
-                    className="group flex items-center gap-3 rounded-xl border border-gray-100 px-3 py-2.5 transition-colors hover:bg-gray-50">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
-                    <span className="w-36 shrink-0 truncate text-sm font-medium text-gray-800">{s.name}</span>
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
-                      <div className="h-full rounded-full" style={{ width: `${Math.min(100, s.utilization_pct)}%`, background: color }} />
+                    className="group block rounded-xl border border-gray-100 px-3.5 py-3 transition-colors hover:bg-gray-50">
+                    <div className="flex items-center gap-2.5">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-800">{s.name}</span>
+                      <span className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold" style={{ background: `${color}1a`, color }}>
+                        {sharePct}% of total
+                      </span>
+                      <span className="hidden shrink-0 text-sm font-semibold tabular-nums text-gray-900 sm:block">{money(t)}</span>
+                      <ChevronRight size={14} className="shrink-0 text-gray-300 group-hover:text-gray-500" />
                     </div>
-                    <span className="hidden w-36 shrink-0 text-right text-xs text-gray-400 sm:block">{money(spent)} / {money(t)}</span>
-                    <ChevronRight size={14} className="shrink-0 text-gray-300 group-hover:text-gray-500" />
+                    {/* Spend within this space's own allocation */}
+                    <div className="mt-2 flex items-center gap-2.5 pl-5">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
+                        <div className="h-full rounded-full" style={{ width: `${Math.min(100, s.utilization_pct)}%`, background: color }} />
+                      </div>
+                      <span className="shrink-0 text-[11px] text-gray-400">
+                        {money(spent)} spent · {Math.round(s.utilization_pct)}% used
+                      </span>
+                    </div>
                   </Link>
                 );
               })}
