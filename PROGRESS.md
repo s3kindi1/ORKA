@@ -9,11 +9,14 @@
 **New Phase 1 (Spaces plan) progress:**
 - ✅ **Spaces foundation** (`73be76c`, `a8cbd3c`) — `spaces`, `space_members`, `space_budgets`, `budget_allocations` (migration 0020, RLS, tested downgrade); space-level access control; budget over-allocation guard; org budget-overview. Frontend: `/spaces` list + budget overview, `/spaces/[id]` detail (members + budget + allocations). Verified live.
 - ✅ **Campaigns + media-plans linked to spaces** (`9de399e`) — additive nullable `space_id` (migration 0021, tested downgrade); create accepts space_id, list supports `?space_id=` filter; campaign create modal has a Space selector; space detail page shows its Campaigns + Media Plans. Verified live.
-- ⏳ **Remaining Phase 1:** space-centric dashboard (§M4, org/space overview + admin roster); department/org budget tables (§M3 full hierarchy + utilization heatmap); influencer↔media-plan linking (§M6); space member invite UI (needs an org-user picker); space-membership enforcement on campaign view/edit (currently org-role gated).
+- ✅ **Apple-style UI overhaul + SF Pro** — `#f5f5f7` canvas, frosted sidebar + top bar, soft shadows, tight heading tracking; SF Pro loaded as a web font. Comprehensive **Settings** page (Profile / Org / Notifications / Security incl. 2FA enroll + password reset). **MFA sign-in fix** (added the authenticator-code field; was locking users out). Phase-2+ sections hidden from nav (Getting Started, Integrations, Social, Dashboards).
+- ✅ **ClickUp-style dashboard** (shadcn/ui + recharts) — KPI cards, **budget split across spaces**, "Your spaces", **real Recent Campaigns** (click → details). Spend chart iterated: smooth area → bar → stacked → **"Projects by section"** clickable bars. The 7 sections (HBB, VAS, DCB, Devices, MAKASIB, Hayyak, Baqati) seeded as **real Spaces** (members + projects); bars click through to each Space. `admin@orka-demo.com` made org admin.
+- ⏳ **Remaining Phase 1:** space-centric dashboard polish + admin roster (§M4); department/org budget tables (§M3 full hierarchy + utilization heatmap); influencer↔media-plan linking (§M6); space member invite UI (needs an org-user picker); space-membership enforcement on campaign view/edit (currently org-role gated).
 
 **Carried over (built under the old plan; new plan defers these to Phase 2+, kept intact):** real-time dashboard, event-driven notifications + preferences, analytics/report exports, media-plan Gantt + team calendar, Integrations, Social Intelligence, Onboarding, Custom Dashboards builder, AI gateway (+ Gemini/OpenAI-compatible provider).
 
-Stack runs locally (Docker infra + local API/web + Celery worker). DB at Alembic head **0020**. Latest tests: **166 backend + 17 web green**.
+Stack runs locally (Docker infra + local API/web). DB at Alembic head **0021**. Latest tests: **166 backend + 17 web green**.
+> **Note:** the recent UI/dashboard work added **recharts + shadcn/ui** (card/chart/select) and uses **deterministic dummy data** where no real source exists yet (chart sample, KPI sparklines, "People assigned"). Some UI edits remain **uncommitted** in the working tree; nothing pushed to GitHub.
 
 > **Local run note:** the full `docker compose up` web build kept timing out fetching the large `@next/swc` binary, so the working setup is **Docker for infra only** (`docker compose up db redis mail -d`) + API via `.venv` uvicorn + web via `node node_modules/next/dist/bin/next dev`. `.env` hostnames switched from Docker service names to `localhost`.
 
@@ -316,6 +319,36 @@ Stack runs locally (Docker infra + local API/web + Celery worker). DB at Alembic
 - `influencers.fake_follower_scored_at` should migrate to `TIMESTAMPTZ`.
 - Phase gates still not formally closed (no `phase-N-complete` tags yet); nothing pushed to GitHub.
 - **Local infra flakiness:** the Postgres container was stopped by an external command several times mid-session — `docker compose up db -d` recovers it.
+
+---
+
+## Session log — 2026-06-03 (Spaces plan + UI/dashboard)
+
+### Spaces backbone
+- **Spaces foundation** (`73be76c`, `a8cbd3c`) + **campaigns/media-plans linked to spaces** (`9de399e`) — see Current Status. Migrations 0020 + 0021, RLS, over-allocation guard, tested downgrades.
+
+### Apple-style UI + SF Pro (`86df396`, `b9b32b4`)
+- Global tokens: `#f5f5f7` canvas, frosted-glass `.glass`, `.shadow-apple`, tight heading tracking, refined scrollbars.
+- Sidebar dark→light frosted; top bar frosted + larger title; centered max-width content.
+- SF Pro loaded as a web font (cdnfonts) ahead of `-apple-system`. ⚠️ proprietary — for prod use `-apple-system` or a licensed/self-hosted copy.
+
+### Settings page (`fb1ce2d`) + MFA sign-in fix (`9e1d26c`)
+- Tabbed Settings: Profile (PATCH /users/me), Organisation (branding/theme/lang/tz), Notifications, Security (2FA enroll w/ QR + verify/disable, password-reset email). All wired to real endpoints.
+- Sign-in now reveals an authenticator-code field on `403 mfa_required` (enabling 2FA had locked accounts out). Verified end-to-end.
+
+### Nav trimmed for Phase 1 (`764dd22`)
+- Hid Getting Started, Integrations, Social, Dashboards (pages remain, reachable by URL).
+
+### ClickUp-style dashboard (`bc49e69` → `39afee2` → `bed841b` → `cf71ff5` → `5aeec61` → section chart)
+- Rebuilt with shadcn/ui Card + recharts. KPI cards, budget split across spaces, "Your spaces", **real Recent Campaigns** (click → `/campaigns/[id]`).
+- Spend chart iterated per request: gradient area → minimalist → single-series → **bar** → stacked-by-campaign → **"Projects by section"** clickable bars.
+- **7 sections seeded as real Spaces** (HBB, VAS, DCB, Devices, MAKASIB, Hayyak, Baqati) with demo members + projects; bars click through to each Space's people. Added `recharts` + shadcn `card/chart/select`. Fixed malformed `pnpm-workspace.yaml`.
+- `admin@orka-demo.com` set to org_admin.
+
+### Known gaps / follow-ups (UI)
+- Dashboard KPI cards, status donut, "People assigned", and the spend chart use **dummy/deterministic data** (no real per-section daily spend or per-project assignee source yet).
+- Several UI edits are **uncommitted** in the working tree (auth layouts, sign-up, tailwind, onboarding/calendar tweaks).
+- Spaces seed data lives only on the `s3kindi1@gmail.com` org (dashboard looks empty on other accounts).
 
 ---
 
