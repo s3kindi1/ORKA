@@ -9,7 +9,7 @@ import {
   Calendar, DollarSign, Target, Clock, AlertTriangle, Loader2,
 } from "lucide-react";
 import {
-  getCampaign, updateCampaign, transitionCampaign,
+  getCampaign, updateCampaign, transitionCampaign, getMe, canApproveCampaign,
   listBudgets, getAISummary, type Campaign, type Budget,
 } from "@/lib/api";
 
@@ -23,11 +23,35 @@ const STATUS_BADGE: Record<Campaign["status"], string> = {
   completed:        "bg-gray-100 text-gray-500",
 };
 
-const TRANSITIONS: Partial<Record<Campaign["status"], { label: string; next: Campaign["status"]; style: string }>> = {
-  draft:            { label: "Submit for approval", next: "pending_approval", style: "bg-violet-600 text-white hover:bg-violet-700" },
-  approved:         { label: "Go live",             next: "live",             style: "bg-emerald-600 text-white hover:bg-emerald-700" },
-  live:             { label: "Mark completed",       next: "completed",        style: "bg-gray-600 text-white hover:bg-gray-700" },
-};
+type Action = { label: string; next: Campaign["status"]; style: string };
+const PRIMARY = "bg-violet-600 text-white hover:bg-violet-700";
+const APPROVE = "bg-emerald-600 text-white hover:bg-emerald-700";
+const GO_LIVE = "bg-emerald-600 text-white hover:bg-emerald-700";
+const DONE = "bg-gray-600 text-white hover:bg-gray-700";
+const SECONDARY = "border border-gray-200 bg-white text-gray-600 hover:bg-gray-50";
+
+// Build the available status actions for the current user. Approval is gated to
+// org-admins who are not the campaign creator (separation of duties), mirroring
+// the backend so we never show a button that 403s.
+function actionsFor(campaign: Campaign, canApprove: boolean): Action[] {
+  switch (campaign.status) {
+    case "draft":
+      return [{ label: "Submit for approval", next: "pending_approval", style: PRIMARY }];
+    case "pending_approval":
+      return canApprove
+        ? [
+            { label: "Approve", next: "approved", style: APPROVE },
+            { label: "Send back to draft", next: "draft", style: SECONDARY },
+          ]
+        : [];
+    case "approved":
+      return [{ label: "Go live", next: "live", style: GO_LIVE }];
+    case "live":
+      return [{ label: "Mark completed", next: "completed", style: DONE }];
+    default:
+      return [];
+  }
+}
 
 // ── Inline edit field ──────────────────────────────────────────────────
 
@@ -172,6 +196,8 @@ export default function CampaignDetailPage() {
     queryFn: () => getCampaign(id),
   });
 
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: getMe });
+
   const { data: budgets } = useQuery({
     queryKey: ["budgets", id],
     queryFn: () => listBudgets(id),
@@ -212,7 +238,16 @@ export default function CampaignDetailPage() {
     );
   }
 
-  const nextTransition = TRANSITIONS[campaign.status];
+  const isOwner = !!me && me.id === campaign.created_by;
+  const canApprove = canApproveCampaign(me?.role, { isOwner });
+  const actions = actionsFor(campaign, canApprove);
+  // Explain why the approve action is unavailable while awaiting approval.
+  const pendingNote =
+    campaign.status === "pending_approval" && !canApprove
+      ? isOwner
+        ? "You submitted this campaign — another org admin must approve it."
+        : "Awaiting approval from an org admin."
+      : null;
 
   return (
     <div className="space-y-5">
@@ -234,15 +269,32 @@ export default function CampaignDetailPage() {
           </p>
         </div>
 
-        {nextTransition && (
-          <button
-            disabled={transition.isPending}
-            onClick={() => transition.mutate(nextTransition.next)}
-            className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm disabled:opacity-50 transition-colors ${nextTransition.style}`}
-          >
-            {transition.isPending ? "Updating…" : nextTransition.label}
-          </button>
-        )}
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          {actions.length > 0 && (
+            <div className="flex gap-2">
+              {actions.map((a) => (
+                <button
+                  key={a.next}
+                  disabled={transition.isPending}
+                  onClick={() => transition.mutate(a.next)}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold shadow-sm disabled:opacity-50 transition-colors ${a.style}`}
+                >
+                  {transition.isPending && transition.variables === a.next ? "Updating…" : a.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {pendingNote && (
+            <p className="flex items-center gap-1.5 text-right text-xs text-amber-600">
+              <Clock size={12} className="shrink-0" />{pendingNote}
+            </p>
+          )}
+          {transition.error && (
+            <p className="flex items-center gap-1.5 text-right text-xs text-red-600">
+              <AlertTriangle size={12} className="shrink-0" />{(transition.error as Error).message}
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Main grid */}

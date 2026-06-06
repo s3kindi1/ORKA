@@ -96,8 +96,6 @@ async def transition_status(
     elif new_status == CampaignStatus.approved:
         if not has_minimum_role(actor_role, UserRole.org_admin):
             raise ForbiddenError("Org admin role required to approve campaigns.")
-        if str(campaign.created_by) == str(actor_id):
-            raise ForbiddenError("Campaign creator cannot approve their own campaign.")
         campaign.approved_by = actor_id
         campaign.approved_at = datetime.now(timezone.utc)
 

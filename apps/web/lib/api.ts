@@ -194,18 +194,17 @@ export function canApprove(role: UserRole | null | undefined): boolean {
   return !!role && APPROVER_ROLES.has(role);
 }
 
-// Campaign approval is stricter: org_admin+ only, and the backend also forbids
-// approving your own campaign. Mirror that here so we don't show a 403 button.
+// Campaign approval requires org_admin+ (mirrors the backend). Org admins may
+// approve their own campaigns (self-approval is allowed).
 const CAMPAIGN_APPROVER_ROLES: ReadonlySet<UserRole> = new Set<UserRole>([
   "super_admin", "org_admin",
 ]);
 
 export function canApproveCampaign(
   role: UserRole | null | undefined,
-  opts?: { isOwner?: boolean },
+  _opts?: { isOwner?: boolean },
 ): boolean {
-  if (!role || !CAMPAIGN_APPROVER_ROLES.has(role)) return false;
-  return !opts?.isOwner; // creator cannot approve their own campaign
+  return !!role && CAMPAIGN_APPROVER_ROLES.has(role);
 }
 
 export async function getMe(): Promise<User> {

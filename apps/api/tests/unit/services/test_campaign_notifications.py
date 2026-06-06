@@ -76,12 +76,38 @@ async def test_approval_notifies_campaign_owner():
 
 
 @pytest.mark.asyncio
-async def test_creator_cannot_self_approve_and_no_notification():
-    """A creator approving their own campaign is forbidden — and no
-    notification is emitted."""
+async def test_creator_can_self_approve_and_owner_notified():
+    """Self-approval is allowed: an org admin may approve a campaign they
+    created. The approval still notifies the owner (themselves)."""
+    org_id, owner_id, cid = uuid4(), uuid4(), uuid4()
+    campaign = _make_campaign(CampaignStatus.pending_approval, created_by=owner_id)
+
+    with (
+        patch.object(campaign_svc, "_get_or_404", new=AsyncMock(return_value=campaign)),
+        patch.object(campaign_svc, "write_audit_log", new=AsyncMock()),
+        patch("src.services.notification.create_notification", new=AsyncMock()) as mock_notify,
+    ):
+        result = await campaign_svc.transition_status(
+            db=MagicMock(),
+            campaign_id=cid,
+            org_id=org_id,
+            actor_id=owner_id,  # same as creator → now allowed
+            actor_role=UserRole.org_admin,
+            new_status=CampaignStatus.approved,
+        )
+
+    assert result.status == CampaignStatus.approved
+    assert result.approved_by == owner_id
+    mock_notify.assert_awaited_once()
+    assert mock_notify.await_args.kwargs["type"] == "campaign.approved"
+
+
+@pytest.mark.asyncio
+async def test_non_admin_cannot_approve():
+    """A manager (below org_admin) cannot approve campaigns."""
     from src.core.exceptions import ForbiddenError
 
-    org_id, owner_id, cid = uuid4(), uuid4(), uuid4()
+    org_id, owner_id, actor_id, cid = uuid4(), uuid4(), uuid4(), uuid4()
     campaign = _make_campaign(CampaignStatus.pending_approval, created_by=owner_id)
 
     with (
@@ -94,8 +120,8 @@ async def test_creator_cannot_self_approve_and_no_notification():
                 db=MagicMock(),
                 campaign_id=cid,
                 org_id=org_id,
-                actor_id=owner_id,  # same as creator → forbidden
-                actor_role=UserRole.org_admin,
+                actor_id=actor_id,
+                actor_role=UserRole.manager,  # below org_admin → forbidden
                 new_status=CampaignStatus.approved,
             )
 
