@@ -9,12 +9,11 @@ const config: Config = {
   ],
   theme: {
     extend: {
-      // Design tokens — will be filled in with brand colours in Phase 1
       colors: {
         brand: {
-          50: "#f0f9ff",
-          500: "#0ea5e9",
-          900: "#0c4a6e",
+          50: "#f5f8ff",
+          500: "#2563eb",
+          900: "#172554",
         },
       },
     },

@@ -40,13 +40,13 @@ function WidgetPreview({ widget }: { widget: Widget }) {
       );
     case "line_chart":
       return (
-        <svg viewBox="0 0 200 60" className="h-full w-full text-violet-400" preserveAspectRatio="none">
+        <svg viewBox="0 0 200 60" className="h-full w-full text-blue-400" preserveAspectRatio="none">
           <polyline points="0,50 30,40 60,45 90,25 120,30 150,12 200,20" fill="none" stroke="currentColor" strokeWidth="2" />
         </svg>
       );
     case "bar_chart":
       return (
-        <svg viewBox="0 0 200 60" className="h-full w-full text-violet-400">
+        <svg viewBox="0 0 200 60" className="h-full w-full text-blue-400">
           {[35, 50, 28, 44, 22, 40].map((h, i) => (
             <rect key={i} x={i * 34 + 6} y={60 - h} width="22" height={h} rx="2" fill="currentColor" opacity={0.85} />
           ))}
@@ -55,7 +55,7 @@ function WidgetPreview({ widget }: { widget: Widget }) {
     case "pie_chart":
       return (
         <div className="flex h-full items-center justify-center">
-          <div className="h-16 w-16 rounded-full" style={{ background: "conic-gradient(#7c3aed 0 45%, #a78bfa 45% 70%, #ddd6fe 70% 100%)" }} />
+          <div className="h-16 w-16 rounded-full" style={{ background: "conic-gradient(#2563eb 0 45%, #93c5fd 45% 70%, #e5e7eb 70% 100%)" }} />
         </div>
       );
     case "table":

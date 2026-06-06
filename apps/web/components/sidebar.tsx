@@ -39,14 +39,14 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="glass flex h-full w-60 flex-col border-r border-black/[0.06]">
+    <aside className="flex h-full w-60 flex-col border-r border-gray-200 bg-white">
       {/* Logo */}
       <div className="flex h-14 items-center gap-2.5 px-5">
-        <div className="flex h-7 w-7 items-center justify-center rounded-[9px] bg-gradient-to-br from-violet-500 to-fuchsia-500 shadow-sm">
+        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gray-900">
           <Zap size={14} className="text-white" />
         </div>
-        <span className="text-[15px] font-semibold tracking-tight text-gray-900">ORKA</span>
-        <span className="ml-auto rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-600 ring-1 ring-violet-200">
+        <span className="text-[15px] font-semibold text-gray-900">ORKA</span>
+        <span className="ml-auto rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase text-gray-500 ring-1 ring-gray-200">
           Beta
         </span>
       </div>
@@ -59,13 +59,13 @@ export function Sidebar() {
             <Link
               key={href}
               href={href}
-              className={`flex items-center gap-3 rounded-[10px] px-3 py-2 text-[13px] font-medium transition-all ${
+              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
                 active
-                  ? "bg-black/[0.06] text-gray-900"
-                  : "text-gray-500 hover:bg-black/[0.04] hover:text-gray-900"
+                  ? "bg-gray-100 text-gray-950"
+                  : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
               }`}
             >
-              <Icon size={16} className={active ? "text-violet-600" : "text-gray-400"} />
+              <Icon size={16} className={active ? "text-blue-600" : "text-gray-400"} />
               {label}
             </Link>
           );
@@ -76,7 +76,7 @@ export function Sidebar() {
       <div className="p-2.5">
         <button
           onClick={handleSignOut}
-          className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-[13px] font-medium text-gray-500 hover:bg-black/[0.04] hover:text-gray-900 transition-colors"
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-900"
         >
           <LogOut size={16} className="text-gray-400" />
           Sign out

@@ -45,10 +45,10 @@ export default function SignInPage() {
   }
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
+    <div className="rounded-xl border border-gray-200 bg-white p-8">
       {/* Logo */}
       <div className="mb-7 text-center">
-        <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-violet-600">
+        <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-gray-900">
           <Zap size={18} className="text-white" />
         </div>
         <h1 className="mt-3 text-xl font-semibold text-gray-900">Welcome back</h1>
@@ -59,25 +59,25 @@ export default function SignInPage() {
         <div>
           <label className="mb-1.5 block text-sm font-medium text-gray-700">Email</label>
           <input {...register("email")} type="email" autoComplete="email" placeholder="you@company.com"
-            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 shadow-sm focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20" />
+            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15" />
           {errors.email && <p className="mt-1 text-xs text-red-500">{errors.email.message}</p>}
         </div>
 
         <div>
           <label className="mb-1.5 block text-sm font-medium text-gray-700">Password</label>
           <input {...register("password")} type="password" autoComplete="current-password" placeholder="••••••••"
-            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 shadow-sm focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20" />
+            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15" />
           {errors.password && <p className="mt-1 text-xs text-red-500">{errors.password.message}</p>}
         </div>
 
         {mfaRequired && (
           <div>
             <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700">
-              <ShieldCheck size={13} className="text-violet-500" /> Authenticator code
+              <ShieldCheck size={13} className="text-blue-500" /> Authenticator code
             </label>
             <input {...register("mfa_code")} inputMode="numeric" autoComplete="one-time-code" autoFocus
               placeholder="123456" maxLength={8}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm tracking-widest text-gray-900 placeholder-gray-400 shadow-sm focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20" />
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm tracking-widest text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15" />
             <p className="mt-1 text-xs text-gray-400">Enter the 6-digit code from your authenticator app.</p>
           </div>
         )}
@@ -89,14 +89,14 @@ export default function SignInPage() {
         )}
 
         <button type="submit" disabled={isSubmitting}
-          className="w-full rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-violet-700 active:bg-violet-800 disabled:opacity-60 transition-colors">
+          className="w-full rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-gray-800 active:bg-black disabled:opacity-60">
           {isSubmitting ? "Signing in…" : "Sign in"}
         </button>
       </form>
 
       <p className="mt-5 text-center text-sm text-gray-500">
         No account?{" "}
-        <Link href="/sign-up" className="font-medium text-violet-600 hover:text-violet-700">Create one</Link>
+        <Link href="/sign-up" className="font-medium text-blue-600 hover:text-blue-700">Create one</Link>
       </p>
     </div>
   );

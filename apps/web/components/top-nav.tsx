@@ -58,8 +58,8 @@ export function TopNav({ title }: { title: string }) {
     : "?";
 
   return (
-    <header className="glass sticky top-0 z-30 flex h-14 shrink-0 items-center gap-4 border-b border-black/[0.06] px-7">
-      <h1 className="flex-1 text-[19px] font-semibold tracking-tight text-gray-900">{title}</h1>
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-4 border-b border-gray-200 bg-white/95 px-7">
+      <h1 className="flex-1 text-[19px] font-semibold text-gray-900">{title}</h1>
 
       <Link
         href="/notifications"
@@ -68,14 +68,14 @@ export function TopNav({ title }: { title: string }) {
         <Bell size={17} className={pulse ? "animate-[wiggle_0.4s_ease-in-out]" : ""} />
         {count != null && count > 0 && (
           <span
-            className={`absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-600 px-1 text-[10px] font-bold text-white ${pulse ? "ring-2 ring-violet-200" : ""}`}
+            className={`absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white ${pulse ? "ring-2 ring-blue-100" : ""}`}
           >
             {count > 9 ? "9+" : count}
           </span>
         )}
       </Link>
 
-      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-xs font-semibold text-white shadow-sm">
+      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-xs font-semibold text-white">
         {initials}
       </div>
 
@@ -85,7 +85,7 @@ export function TopNav({ title }: { title: string }) {
           href="/notifications"
           className="fixed right-6 top-16 z-50 flex max-w-xs items-start gap-2.5 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-lg animate-[slidein_0.25s_ease-out]"
         >
-          <span className="mt-0.5 shrink-0 rounded-md bg-violet-50 p-1.5 text-violet-600">
+          <span className="mt-0.5 shrink-0 rounded-md bg-blue-50 p-1.5 text-blue-600">
             <Bell size={13} />
           </span>
           <div className="min-w-0">

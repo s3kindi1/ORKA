@@ -34,8 +34,8 @@ function Ring({ pct, size = 44 }: { pct: number; size?: number }) {
   const c = 2 * Math.PI * r;
   return (
     <svg width={size} height={size} className="-rotate-90">
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#ede9fe" strokeWidth="4" />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#7c3aed" strokeWidth="4"
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e5e7eb" strokeWidth="4" />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#2563eb" strokeWidth="4"
         strokeDasharray={c} strokeDashoffset={c - (pct / 100) * c} strokeLinecap="round" />
     </svg>
   );
@@ -94,7 +94,7 @@ export function OnboardingChecklist() {
           return (
             <div key={step.id} className="flex items-center gap-4 px-5 py-3.5">
               <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                isDone ? "bg-emerald-100 text-emerald-600" : isSkipped ? "bg-gray-100 text-gray-300" : "bg-violet-50 text-violet-500"
+                isDone ? "bg-emerald-100 text-emerald-600" : isSkipped ? "bg-gray-100 text-gray-300" : "bg-blue-50 text-blue-600"
               }`}>
                 {isDone ? <Check size={15} /> : <step.icon size={15} />}
               </span>
@@ -107,7 +107,7 @@ export function OnboardingChecklist() {
               {!isDone && !isSkipped && (
                 <div className="flex shrink-0 items-center gap-2">
                   <Link href={step.href}
-                    className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-violet-700">
+                    className="inline-flex items-center gap-1 rounded-lg bg-gray-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-gray-800">
                     Go <ArrowRight size={11} />
                   </Link>
                   <button onClick={() => complete.mutate(step.id)} title="Mark done"
@@ -136,13 +136,13 @@ export function OnboardingCard() {
 
   return (
     <Link href="/onboarding"
-      className="flex items-center gap-4 rounded-xl border border-violet-200 bg-gradient-to-r from-violet-50 to-white p-4 shadow-sm transition-all hover:shadow-md">
+      className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-gray-300">
       <Ring pct={pct} />
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Rocket size={13} className="text-violet-500" /> Finish setting up ORKA</p>
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Rocket size={13} className="text-blue-600" /> Finish setting up ORKA</p>
         <p className="mt-0.5 text-xs text-gray-500">{next ? `Next: ${next.label}` : "Almost done"} · {pct}% complete</p>
       </div>
-      <ArrowRight size={16} className="shrink-0 text-violet-400" />
+      <ArrowRight size={16} className="shrink-0 text-gray-400" />
     </Link>
   );
 }

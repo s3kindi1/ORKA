@@ -364,6 +364,16 @@ export function ClickUpDashboard() {
     .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
     .slice(0, 6);
 
+  // Projects (campaigns) per section/space — for the clickable bar chart.
+  const SECTION_COLORS = ["#2563eb", "#0ea5e9", "#7c3aed", "#0f766e", "#d97706", "#db2777", "#65a30d"];
+  const sectionData = (spaces ?? []).map((s, i) => ({
+    id: s.id,
+    name: s.name,
+    count: (campaigns ?? []).filter((c) => c.space_id === s.id).length,
+    color: SECTION_COLORS[i % SECTION_COLORS.length]!,
+  }));
+  const sectionMax = Math.max(1, ...sectionData.map((d) => d.count));
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -403,7 +413,48 @@ export function ClickUpDashboard() {
       {/* Spend trend + status donut */}
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <SpendBarChart data={PAID_BY_DAY} />
+          <CardHeader className="border-b border-gray-100 py-4">
+            <CardTitle>Projects by section</CardTitle>
+            <CardDescription>Projects per section — click a bar to open its space &amp; team</CardDescription>
+          </CardHeader>
+          <CardContent className="px-5 pb-5 pt-7">
+            {sectionData.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 py-12">
+                <p className="text-sm text-gray-400">No sections yet.</p>
+                <Link href="/spaces" className="rounded-lg bg-gray-900 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-gray-800">Create a space</Link>
+              </div>
+            ) : (
+              <>
+                <div className="relative" style={{ height: 196 }}>
+                  {[0, 0.25, 0.5, 0.75, 1].map((g) => (
+                    <div key={g} className="pointer-events-none absolute inset-x-0 border-t border-gray-100" style={{ bottom: `${g * 100}%` }} />
+                  ))}
+                  <div className="absolute inset-0 flex items-end gap-3">
+                    {sectionData.map((d) => {
+                      const hPct = (d.count / sectionMax) * 100;
+                      return (
+                        <Link key={d.id} href={`/spaces/${d.id}`} title={`${d.name}: ${d.count} projects`}
+                          className="group flex flex-1 items-end justify-center">
+                          <div className="relative w-full max-w-[54px] rounded-t-lg transition-all duration-300 group-hover:brightness-110"
+                            style={{ height: `${hPct}%`, minHeight: 6, background: d.color }}>
+                            <span className="absolute -top-6 left-1/2 -translate-x-1/2 text-sm font-semibold text-gray-900">{d.count}</span>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="mt-2 flex gap-3">
+                  {sectionData.map((d) => (
+                    <Link key={d.id} href={`/spaces/${d.id}`}
+                      className="flex flex-1 items-center justify-center gap-1.5 truncate text-center text-[11px] font-medium text-gray-500 transition-colors hover:text-gray-900">
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: d.color }} />{d.name}
+                    </Link>
+                  ))}
+                </div>
+              </>
+            )}
+          </CardContent>
         </Card>
 
         <div className={card}>
