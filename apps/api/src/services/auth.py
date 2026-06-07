@@ -49,25 +49,43 @@ async def sign_up(
     email: str,
     password: str,
     full_name: str,
-    org_name: str,
+    account_type: str = "admin",
+    org_name: str | None = None,
+    join_code: str | None = None,
 ) -> tuple[User, Organization, str, str]:
-    """Create user + org + membership. Returns (user, org, access_token, refresh_token)."""
+    """Create a user and either a new workspace (admin) or join an existing one
+    via its join code (member). Returns (user, org, access_token, refresh_token).
+    """
+    from src.services import organization as org_svc
 
     # Uniqueness check (CITEXT handles case)
     existing = await db.execute(select(User).where(User.email == email))
     if existing.scalar_one_or_none():
         raise ConflictError("An account with this email already exists.")
 
-    # Create org
-    slug = _slugify(org_name)
-    # Ensure slug uniqueness
-    slug_check = await db.execute(select(Organization).where(Organization.slug == slug))
-    if slug_check.scalar_one_or_none():
-        slug = f"{slug}-{secrets.token_hex(4)}"
-
-    org = Organization(name=org_name, slug=slug, settings={})
-    db.add(org)
-    await db.flush()  # get org.id
+    if account_type == "member":
+        # Join an existing workspace by its code → least-privilege role.
+        if not join_code:
+            raise ConflictError("A workspace code is required to join.")
+        org = await org_svc.get_org_by_join_code(db=db, code=join_code)
+        role = UserRole.viewer
+    else:
+        # Create a new workspace → creator is its admin.
+        if not org_name:
+            raise ConflictError("A workspace name is required.")
+        slug = _slugify(org_name)
+        slug_check = await db.execute(select(Organization).where(Organization.slug == slug))
+        if slug_check.scalar_one_or_none():
+            slug = f"{slug}-{secrets.token_hex(4)}"
+        org = Organization(
+            name=org_name,
+            slug=slug,
+            settings={},
+            join_code=await org_svc.generate_unique_join_code(db),
+        )
+        db.add(org)
+        await db.flush()  # get org.id
+        role = UserRole.org_admin
 
     # Create user
     user = User(
@@ -79,12 +97,12 @@ async def sign_up(
     db.add(user)
     await db.flush()  # get user.id
 
-    # Create membership (org_admin — they created the org)
-    membership = Membership(user_id=user.id, org_id=org.id, role=UserRole.org_admin)
+    # Create membership with the role derived from the chosen path
+    membership = Membership(user_id=user.id, org_id=org.id, role=role)
     db.add(membership)
     await db.flush()
 
-    access, refresh, session = await _create_session(db=db, user=user, org_id=org.id, role=UserRole.org_admin)
+    access, refresh, session = await _create_session(db=db, user=user, org_id=org.id, role=role)
 
     await write_audit_log(
         db=db,
@@ -93,10 +111,10 @@ async def sign_up(
         entity_type="user",
         entity_id=user.id,
         action="create",
-        after={"email": email, "org": org_name},
+        after={"email": email, "org": org.name, "role": role.value, "via": account_type},
     )
 
-    logger.info("user.signed_up", user_id=str(user.id), org_id=str(org.id))
+    logger.info("user.signed_up", user_id=str(user.id), org_id=str(org.id), role=role.value)
     return user, org, access, refresh
 
 

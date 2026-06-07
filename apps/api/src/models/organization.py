@@ -1,5 +1,6 @@
 import enum
 from datetime import datetime
+from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import Enum as SAEnum, String
@@ -20,6 +21,10 @@ class Organization(Base, UUIDPrimaryKey, TimestampMixin):
 
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     slug: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
+    # Human-friendly code used by team members to join this workspace at sign-up.
+    join_code: Mapped[Optional[str]] = mapped_column(
+        String(16), unique=True, index=True, nullable=True
+    )
     plan: Mapped[OrgPlan] = mapped_column(
         SAEnum(OrgPlan, name="org_plan", native_enum=True),
         default=OrgPlan.free,

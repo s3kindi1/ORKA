@@ -42,6 +42,10 @@ async def _get_membership(
     return res.scalar_one_or_none()
 
 
+async def is_space_member(*, db: AsyncSession, space_id: UUID, user_id: UUID) -> bool:
+    return await _get_membership(db, space_id, user_id) is not None
+
+
 async def _get_space(db: AsyncSession, space_id: UUID) -> Space:
     res = await db.execute(
         select(Space).where(Space.id == space_id, Space.archived_at.is_(None))
@@ -107,9 +111,10 @@ async def create_space(
 
 async def list_spaces(
     *, db: AsyncSession, org_id: UUID, user_id: UUID, actor_role: UserRole, limit: int = 100
-) -> list[tuple[Space, int]]:
-    """Spaces visible to the caller, each with its member count.
-    Private spaces are only listed if the caller is a member (or org admin)."""
+) -> list[tuple[Space, int, bool]]:
+    """Spaces visible to the caller, each with its member count and whether the
+    caller is a member. Private spaces are only listed if the caller is a member
+    (or org admin)."""
     member_count = (
         select(SpaceMember.space_id, func.count().label("cnt"))
         .group_by(SpaceMember.space_id)
@@ -128,7 +133,13 @@ async def list_spaces(
         )
     q = q.order_by(Space.created_at.desc()).limit(min(limit, 100))
     res = await db.execute(q)
-    return [(row[0], int(row[1])) for row in res.all()]
+
+    my_space_ids = set(
+        (await db.execute(select(SpaceMember.space_id).where(SpaceMember.user_id == user_id)))
+        .scalars()
+        .all()
+    )
+    return [(row[0], int(row[1]), row[0].id in my_space_ids) for row in res.all()]
 
 
 async def update_space(
@@ -205,6 +216,51 @@ async def remove_member(
     await write_audit_log(
         db=db, org_id=org_id, actor_id=actor_id, entity_type="space_member",
         entity_id=space_id, action="remove_member", before={"user_id": str(target_user_id)},
+    )
+
+
+async def join_space(
+    *, db: AsyncSession, space_id: UUID, org_id: UUID, actor_id: UUID, actor_role: UserRole,
+    role: SpaceMemberRole = SpaceMemberRole.contributor,
+) -> SpaceMember:
+    """Self-join: add the caller as a member. Allowed for public spaces or org
+    admins; private spaces require an explicit invite. Idempotent."""
+    from src.models.user import User
+
+    space = await _get_space(db, space_id)
+    if not (space.visibility == SpaceVisibility.public or _is_org_admin(actor_role)):
+        raise ForbiddenError("This space is private — ask a manager to add you.")
+
+    existing = await _get_membership(db, space_id, actor_id)
+    if existing:
+        return existing  # already a member
+
+    user = (await db.execute(select(User).where(User.id == actor_id))).scalar_one_or_none()
+    display_name = (user.full_name or user.email) if user else None
+    m = SpaceMember(
+        space_id=space_id, user_id=actor_id, role=role,
+        invited_by=actor_id, display_name=display_name,
+    )
+    db.add(m)
+    await write_audit_log(
+        db=db, org_id=org_id, actor_id=actor_id, entity_type="space_member",
+        entity_id=space_id, action="join", after={"role": role.value},
+    )
+    logger.info("space.joined", space_id=str(space_id), user_id=str(actor_id))
+    return m
+
+
+async def leave_space(
+    *, db: AsyncSession, space_id: UUID, org_id: UUID, actor_id: UUID
+) -> None:
+    """Self-leave: remove the caller's own membership."""
+    m = await _get_membership(db, space_id, actor_id)
+    if not m:
+        raise NotFoundError("You are not a member of this space.")
+    await db.delete(m)
+    await write_audit_log(
+        db=db, org_id=org_id, actor_id=actor_id, entity_type="space_member",
+        entity_id=space_id, action="leave",
     )
 
 

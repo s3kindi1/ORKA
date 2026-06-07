@@ -42,6 +42,7 @@ class SpaceResponse(BaseModel):
     archived_at: Optional[datetime]
     created_at: datetime
     member_count: int = 0
+    is_member: bool = False
 
     model_config = {"from_attributes": True}
 

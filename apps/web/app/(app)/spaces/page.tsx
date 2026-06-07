@@ -4,10 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Boxes, Plus, X, Lock, Globe, Users, ArrowRight, Wallet,
+  Boxes, Plus, X, Lock, Globe, Users, ArrowRight, Wallet, Check,
 } from "lucide-react";
 import {
-  listSpaces, createSpace, getBudgetOverview,
+  listSpaces, createSpace, getBudgetOverview, joinSpace,
   type Space, type SpaceVisibility,
 } from "@/lib/api";
 
@@ -75,11 +75,15 @@ function CreateModal({ onClose }: { onClose: () => void }) {
 }
 
 function SpaceCard({ s }: { s: Space }) {
+  const qc = useQueryClient();
+  const join = useMutation({
+    mutationFn: () => joinSpace(s.id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["spaces"] }),
+  });
   return (
-    <Link href={`/spaces/${s.id}`}
-      className="group rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all hover:border-violet-200 hover:shadow-md">
+    <div className="group rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all hover:border-violet-200 hover:shadow-md">
       <div className="flex items-start justify-between">
-        <div className="flex items-center gap-2.5">
+        <Link href={`/spaces/${s.id}`} className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-100 text-violet-600"><Boxes size={17} /></span>
           <div>
             <p className="text-sm font-semibold text-gray-900 group-hover:text-violet-600">{s.name}</p>
@@ -87,12 +91,27 @@ function SpaceCard({ s }: { s: Space }) {
               {s.visibility === "private" ? <Lock size={9} /> : <Globe size={9} />} {s.visibility}
             </p>
           </div>
-        </div>
-        <ArrowRight size={15} className="text-gray-300 group-hover:text-violet-400" />
+        </Link>
+        <Link href={`/spaces/${s.id}`}><ArrowRight size={15} className="text-gray-300 group-hover:text-violet-400" /></Link>
       </div>
-      {s.description && <p className="mt-3 line-clamp-2 text-xs text-gray-500">{s.description}</p>}
-      <p className="mt-3 flex items-center gap-1 text-xs text-gray-400"><Users size={11} /> {s.member_count} member{s.member_count === 1 ? "" : "s"}</p>
-    </Link>
+      {s.description && (
+        <Link href={`/spaces/${s.id}`} className="mt-3 block line-clamp-2 text-xs text-gray-500">{s.description}</Link>
+      )}
+      <div className="mt-3 flex items-center justify-between">
+        <p className="flex items-center gap-1 text-xs text-gray-400"><Users size={11} /> {s.member_count} member{s.member_count === 1 ? "" : "s"}</p>
+        {s.is_member ? (
+          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-600">
+            <Check size={12} /> Joined
+          </span>
+        ) : (
+          <button onClick={() => join.mutate()} disabled={join.isPending}
+            className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-violet-700 disabled:opacity-50">
+            {join.isPending ? "Joining…" : "Join"}
+          </button>
+        )}
+      </div>
+      {join.isError && <p className="mt-1.5 text-xs text-red-500">{(join.error as Error).message}</p>}
+    </div>
   );
 }
 

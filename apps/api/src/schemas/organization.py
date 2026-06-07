@@ -23,6 +23,7 @@ class OrgResponse(BaseModel):
     id: UUID
     name: str
     slug: str
+    join_code: str | None = None
     plan: OrgPlan
     settings: dict
     created_at: datetime

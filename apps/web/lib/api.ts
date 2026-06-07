@@ -140,7 +140,9 @@ export async function signUp(body: {
   email: string;
   password: string;
   full_name: string;
-  org_name: string;
+  account_type: "admin" | "member";
+  org_name?: string;
+  join_code?: string;
 }): Promise<AuthTokens> {
   const tokens = await apiFetch<AuthTokens>("/auth/signup", {
     method: "POST",
@@ -246,6 +248,7 @@ export interface Org {
   id: string;
   name: string;
   slug: string;
+  join_code: string | null;
   plan: string;
   settings: Record<string, unknown>;
 }
@@ -681,6 +684,7 @@ export interface Space {
   archived_at: string | null;
   created_at: string;
   member_count: number;
+  is_member: boolean;
 }
 
 export interface SpaceMember {
@@ -740,6 +744,12 @@ export async function getSpace(id: string): Promise<Space> {
 }
 export async function archiveSpace(id: string): Promise<void> {
   await apiFetch(`/spaces/${id}`, { method: "DELETE" });
+}
+export async function joinSpace(id: string): Promise<SpaceMember> {
+  return apiFetch<SpaceMember>(`/spaces/${id}/join`, { method: "POST" });
+}
+export async function leaveSpace(id: string): Promise<void> {
+  await apiFetch(`/spaces/${id}/leave`, { method: "POST" });
 }
 export async function listSpaceMembers(id: string): Promise<SpaceMember[]> {
   return apiFetch<SpaceMember[]>(`/spaces/${id}/members`);

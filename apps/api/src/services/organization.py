@@ -1,6 +1,7 @@
 """Organisation management service."""
 
 import re
+import secrets
 from uuid import UUID
 
 import structlog
@@ -15,6 +16,37 @@ from src.services.audit import write_audit_log
 logger = structlog.get_logger()
 
 _SLUG_RE = re.compile(r"[^a-z0-9-]")
+
+# Unambiguous alphabet for workspace join codes (no 0/O/1/I).
+_JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def generate_join_code(length: int = 8) -> str:
+    return "".join(secrets.choice(_JOIN_CODE_ALPHABET) for _ in range(length))
+
+
+async def generate_unique_join_code(db: AsyncSession) -> str:
+    """A join code not already used by another organisation."""
+    for _ in range(10):
+        code = generate_join_code()
+        existing = await db.execute(
+            select(Organization.id).where(Organization.join_code == code)
+        )
+        if existing.scalar_one_or_none() is None:
+            return code
+    return generate_join_code(12)  # vanishingly unlikely fallback
+
+
+async def get_org_by_join_code(*, db: AsyncSession, code: str) -> Organization:
+    """Resolve a workspace by its join code; raise if unknown."""
+    normalized = code.strip().upper()
+    result = await db.execute(
+        select(Organization).where(Organization.join_code == normalized)
+    )
+    org = result.scalar_one_or_none()
+    if not org:
+        raise NotFoundError("Invalid workspace code.")
+    return org
 
 
 async def get_org(*, db: AsyncSession, org_id: UUID) -> Organization:

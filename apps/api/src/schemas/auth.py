@@ -1,15 +1,19 @@
 """Auth request/response Pydantic schemas."""
 
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 class SignUpRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=1, max_length=255)
-    org_name: str = Field(min_length=1, max_length=255)
+    # "admin" creates a new workspace; "member" joins an existing one by code.
+    account_type: Literal["admin", "member"] = "admin"
+    org_name: str | None = Field(default=None, max_length=255)
+    join_code: str | None = Field(default=None, max_length=16)
 
     @field_validator("password")
     @classmethod
@@ -19,6 +23,16 @@ class SignUpRequest(BaseModel):
         if not any(c.isdigit() for c in v):
             raise ValueError("Password must contain at least one digit")
         return v
+
+    @model_validator(mode="after")
+    def require_org_or_code(self) -> "SignUpRequest":
+        if self.account_type == "admin":
+            if not (self.org_name and self.org_name.strip()):
+                raise ValueError("org_name is required to create a workspace")
+        else:
+            if not (self.join_code and self.join_code.strip()):
+                raise ValueError("join_code is required to join a workspace")
+        return self
 
 
 class SignInRequest(BaseModel):

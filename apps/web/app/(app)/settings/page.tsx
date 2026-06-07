@@ -114,6 +114,7 @@ function OrganisationTab() {
   const { data: org } = useQuery({ queryKey: ["org"], queryFn: getMyOrg });
   const [form, setForm] = useState<Partial<OrgSettings>>({});
   const [saved, setSaved] = useState(false);
+  const [copied, setCopied] = useState(false);
   useEffect(() => { if (settings) setForm(settings); }, [settings]);
   const f = (k: keyof OrgSettings, v: unknown) => setForm((p) => ({ ...p, [k]: v }));
   const brand = (k: string, v: string) => f("branding", { ...(form.branding ?? {}), [k]: v });
@@ -130,6 +131,19 @@ function OrganisationTab() {
           <Field label="Name" hint="Contact support to change this."><input value={org?.name ?? ""} disabled className={`${inp} cursor-not-allowed bg-gray-50 text-gray-400`} /></Field>
           <Field label="Slug"><input value={org?.slug ?? ""} disabled className={`${inp} cursor-not-allowed bg-gray-50 font-mono text-gray-400`} /></Field>
           <Field label="Plan"><span className="inline-block rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold capitalize text-violet-700">{org?.plan ?? "free"}</span></Field>
+        </div>
+        <div className="mt-4">
+          <Field label="Workspace join code" hint="Share this so teammates can join your workspace as members at sign-up.">
+            <div className="flex items-center gap-2">
+              <input value={org?.join_code ?? ""} readOnly
+                className={`${inp} cursor-default bg-gray-50 font-mono text-base tracking-[0.3em] text-gray-800`} />
+              <button type="button" disabled={!org?.join_code}
+                onClick={() => { if (org?.join_code) { navigator.clipboard.writeText(org.join_code); setCopied(true); setTimeout(() => setCopied(false), 1500); } }}
+                className="shrink-0 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+                {copied ? "Copied ✓" : "Copy"}
+              </button>
+            </div>
+          </Field>
         </div>
       </Card>
 

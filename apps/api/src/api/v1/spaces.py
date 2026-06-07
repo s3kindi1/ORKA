@@ -44,9 +44,10 @@ async def list_spaces(ctx: AuthCtx, db: DB) -> list[SpaceResponse]:
         db=db, org_id=ctx.org_id, user_id=ctx.user_id, actor_role=ctx.role
     )
     out = []
-    for space, count in rows:
+    for space, count, is_member in rows:
         resp = SpaceResponse.model_validate(space)
         resp.member_count = count
+        resp.is_member = is_member
         out.append(resp)
     return out
 
@@ -61,6 +62,7 @@ async def create_space(body: SpaceCreate, ctx: AuthCtx, db: DB) -> SpaceResponse
     )
     resp = SpaceResponse.model_validate(space)
     resp.member_count = 1
+    resp.is_member = True  # creator is added as a lead
     return resp
 
 
@@ -69,7 +71,11 @@ async def get_space(space_id: UUID, ctx: AuthCtx, db: DB) -> SpaceResponse:
     space = await space_svc.get_space_for_read(
         db=db, space_id=space_id, user_id=ctx.user_id, actor_role=ctx.role
     )
-    return SpaceResponse.model_validate(space)
+    resp = SpaceResponse.model_validate(space)
+    resp.is_member = await space_svc.is_space_member(
+        db=db, space_id=space_id, user_id=ctx.user_id
+    )
+    return resp
 
 
 @router.patch("/{space_id}", response_model=SpaceResponse)
@@ -116,6 +122,22 @@ async def remove_member(space_id: UUID, user_id: UUID, ctx: AuthCtx, db: DB) -> 
         actor_role=ctx.role, target_user_id=user_id,
     )
     return MessageResponse(message="Member removed.")
+
+
+@router.post("/{space_id}/join", response_model=SpaceMemberResponse, status_code=201)
+async def join_space(space_id: UUID, ctx: AuthCtx, db: DB) -> SpaceMemberResponse:
+    m = await space_svc.join_space(
+        db=db, space_id=space_id, org_id=ctx.org_id, actor_id=ctx.user_id, actor_role=ctx.role,
+    )
+    return SpaceMemberResponse.model_validate(m)
+
+
+@router.post("/{space_id}/leave", response_model=MessageResponse)
+async def leave_space(space_id: UUID, ctx: AuthCtx, db: DB) -> MessageResponse:
+    await space_svc.leave_space(
+        db=db, space_id=space_id, org_id=ctx.org_id, actor_id=ctx.user_id,
+    )
+    return MessageResponse(message="Left space.")
 
 
 # ── Budget & allocations ──────────────────────────────────────────────

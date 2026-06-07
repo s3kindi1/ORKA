@@ -36,7 +36,9 @@ async def sign_up(body: SignUpRequest, db: DB) -> TokenResponse:
         email=str(body.email),
         password=body.password,
         full_name=body.full_name,
+        account_type=body.account_type,
         org_name=body.org_name,
+        join_code=body.join_code,
     )
     return TokenResponse(
         access_token=access,
