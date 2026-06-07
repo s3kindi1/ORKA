@@ -1,7 +1,7 @@
 "use client";
 
-import { ClickUpDashboard } from "@/components/dashboard/clickup-dashboard";
+import { OverviewDashboard } from "@/components/dashboard/overview-dashboard";
 
 export default function DashboardPage() {
-  return <ClickUpDashboard />;
+  return <OverviewDashboard />;
 }
