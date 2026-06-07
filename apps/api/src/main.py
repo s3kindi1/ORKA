@@ -9,6 +9,7 @@ from src.api.v1.ai import router as ai_router
 from src.api.v1.calendar_events import router as calendar_router
 from src.api.v1.spaces import router as spaces_router
 from src.api.v1.dashboards import router as dashboard_router
+from src.api.v1.dashboard_overview import router as dashboard_overview_router
 from src.api.v1.media_plans import router as media_plan_router
 from src.api.v1.onboarding import router as onboarding_router
 from src.api.v1.reports import router as report_router
@@ -85,6 +86,7 @@ app.include_router(influencer_router, prefix="/api/v1")
 app.include_router(integration_router, prefix="/api/v1")
 app.include_router(social_router, prefix="/api/v1")
 app.include_router(dashboard_router, prefix="/api/v1")
+app.include_router(dashboard_overview_router, prefix="/api/v1")
 app.include_router(onboarding_router, prefix="/api/v1")
 app.include_router(media_plan_router, prefix="/api/v1")
 app.include_router(report_router, prefix="/api/v1")

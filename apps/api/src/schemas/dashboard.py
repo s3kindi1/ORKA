@@ -69,3 +69,40 @@ class DashboardResponse(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+# ── Dashboard overview (§M4 aggregation) ──────────────────────────────
+
+from decimal import Decimal  # noqa: E402
+
+from src.schemas.space import SpaceBudgetNode  # noqa: E402
+
+
+class DashboardCampaignStats(BaseModel):
+    total: int = 0
+    draft: int = 0
+    pending_approval: int = 0
+    approved: int = 0
+    live: int = 0
+    completed: int = 0
+
+
+class DashboardActivityPoint(BaseModel):
+    month: str
+    created: int
+    approved: int
+
+
+class DashboardBudgetSummary(BaseModel):
+    total: Decimal
+    allocated: Decimal
+    spent: Decimal
+    utilization_pct: float
+    spaces: list[SpaceBudgetNode]
+
+
+class DashboardOverviewResponse(BaseModel):
+    campaigns: DashboardCampaignStats
+    budget: DashboardBudgetSummary
+    activity: list[DashboardActivityPoint]
+    spaces_count: int

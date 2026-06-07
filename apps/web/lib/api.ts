@@ -782,6 +782,40 @@ export async function getBudgetOverview(): Promise<BudgetOverview> {
   return apiFetch<BudgetOverview>("/spaces/budget-overview");
 }
 
+// ── Dashboard overview (single aggregated payload, §M4) ───────────────
+
+export interface DashboardOverview {
+  campaigns: {
+    total: number;
+    draft: number;
+    pending_approval: number;
+    approved: number;
+    live: number;
+    completed: number;
+  };
+  budget: {
+    total: string;
+    allocated: string;
+    spent: string;
+    utilization_pct: number;
+    spaces: {
+      space_id: string;
+      name: string;
+      parent_space_id: string | null;
+      total_amount: string;
+      allocated_amount: string;
+      spent_amount: string;
+      utilization_pct: number;
+    }[];
+  };
+  activity: { month: string; created: number; approved: number }[];
+  spaces_count: number;
+}
+
+export async function getDashboardOverview(): Promise<DashboardOverview> {
+  return apiFetch<DashboardOverview>("/dashboard/overview");
+}
+
 // ── Calendar events (shared team campaign calendar) ───────────────────
 
 export type CalendarEventType =

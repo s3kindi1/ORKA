@@ -6,10 +6,7 @@ import {
   Megaphone, TrendingUp, TrendingDown, Clock, Wallet, Sparkles, Pin, Mic,
   BarChart3, PieChart, Boxes, Package, Users, Wrench, type LucideIcon,
 } from "lucide-react";
-import {
-  listCampaigns, listSpaces, getBudgetOverview,
-  type Campaign,
-} from "@/lib/api";
+import { getDashboardOverview, type DashboardOverview } from "@/lib/api";
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
@@ -122,15 +119,18 @@ function AiPanel() {
 
 // ── Performance: cumulative campaign activity (real) ──────────────────
 
-function PerformanceCard({ campaigns }: { campaigns: Campaign[] }) {
-  const now = new Date();
-  const buckets = Array.from({ length: 6 }, (_, k) => {
-    const i = 5 - k;
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    return { label: d.toLocaleString("en-US", { month: "short" }), end: new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59) };
-  });
-  const created = buckets.map((b) => campaigns.filter((c) => new Date(c.created_at) <= b.end).length);
-  const approved = buckets.map((b) => campaigns.filter((c) => c.approved_at && new Date(c.approved_at!) <= b.end).length);
+function PerformanceCard({ activity }: { activity: DashboardOverview["activity"] }) {
+  if (activity.length < 2) {
+    return (
+      <div className={`${card} flex h-full min-h-[260px] flex-col p-5`}>
+        <h3 className="text-base font-semibold text-gray-900">Campaign activity</h3>
+        <div className="flex flex-1 items-center justify-center text-sm text-gray-400">Not enough history yet.</div>
+      </div>
+    );
+  }
+  const buckets = activity.map((a) => ({ label: a.month }));
+  const created = activity.map((a) => a.created);
+  const approved = activity.map((a) => a.approved);
   const maxY = Math.max(1, ...created);
 
   const w = 460, h = 200, padL = 30, padR = 12, padT = 14, padB = 26;
@@ -274,20 +274,18 @@ function SpendingTable({ rows }: { rows: { name: string; spent: number; over: bo
 // ── Dashboard ─────────────────────────────────────────────────────────
 
 export function OverviewDashboard() {
-  const { data: spaces } = useQuery({ queryKey: ["spaces"], queryFn: listSpaces });
-  const { data: overview } = useQuery({ queryKey: ["budget-overview"], queryFn: getBudgetOverview });
-  const { data: campaigns } = useQuery({ queryKey: ["campaigns"], queryFn: () => listCampaigns() });
+  const { data } = useQuery({ queryKey: ["dashboard-overview"], queryFn: getDashboardOverview });
 
-  const all = campaigns ?? [];
-  const total = all.length;
-  const live = all.filter((c) => c.status === "live").length;
-  const pending = all.filter((c) => c.status === "pending_approval").length;
-  const spaceCount = spaces?.length ?? 0;
+  const total = data?.campaigns.total ?? 0;
+  const live = data?.campaigns.live ?? 0;
+  const pending = data?.campaigns.pending_approval ?? 0;
+  const spaceCount = data?.spaces_count ?? 0;
+  const activity = data?.activity ?? [];
 
-  const orgTotal = Number(overview?.org_total ?? 0);
-  const orgSpent = Number(overview?.org_spent ?? 0);
-  const budgetPct = orgTotal ? (orgSpent / orgTotal) * 100 : 0;
-  const spaceBudgets = (overview?.spaces ?? []).filter((s) => Number(s.total_amount) > 0);
+  const orgTotal = Number(data?.budget.total ?? 0);
+  const orgSpent = Number(data?.budget.spent ?? 0);
+  const budgetPct = data?.budget.utilization_pct ?? 0;
+  const spaceBudgets = (data?.budget.spaces ?? []).filter((s) => Number(s.total_amount) > 0);
 
   const segments = spaceBudgets.map((s, i) => ({ name: s.name, value: Number(s.total_amount), color: PALETTE[i % PALETTE.length]! }));
   const spendRows = spaceBudgets
@@ -342,7 +340,7 @@ export function OverviewDashboard() {
         )}
       </div>
 
-      <div className="lg:col-span-5"><PerformanceCard campaigns={all} /></div>
+      <div className="lg:col-span-5"><PerformanceCard activity={activity} /></div>
 
       {/* Row 3 — Budget used + Spending + Allocation */}
       <div className={`${card} p-5 lg:col-span-3`}>
