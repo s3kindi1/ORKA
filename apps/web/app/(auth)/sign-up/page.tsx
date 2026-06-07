@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { motion, AnimatePresence } from "framer-motion";
 import { signUp, setToken } from "@/lib/api";
 import { Zap } from "lucide-react";
+import { container, item, errorReveal } from "@/components/auth/anim";
 
 const schema = z.object({
   full_name: z.string().min(2, "Name must be at least 2 characters"),
@@ -22,6 +24,9 @@ const FIELDS = [
   { name: "org_name"  as const, label: "Organisation name",  type: "text",     placeholder: "Acme Corp" },
   { name: "password"  as const, label: "Password",           type: "password", placeholder: "Min 8 characters" },
 ];
+
+const inputCls =
+  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 transition-shadow focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15";
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -39,41 +44,47 @@ export default function SignUpPage() {
   }
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-8">
-      <div className="mb-7 text-center">
-        <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-gray-900">
+    <motion.div variants={container} initial="hidden" animate="show">
+      <motion.div variants={item} className="mb-7 text-center lg:text-left">
+        <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-gray-900 lg:hidden">
           <Zap size={18} className="text-white" />
-        </div>
-        <h1 className="mt-3 text-xl font-semibold text-gray-900">Create your account</h1>
+        </span>
+        <h1 className="mt-3 text-2xl font-semibold tracking-tight text-gray-900 lg:mt-0">Create your account</h1>
         <p className="mt-1 text-sm text-gray-500">Start your marketing intelligence journey</p>
-      </div>
+      </motion.div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {FIELDS.map(({ name, label, type, placeholder }) => (
-          <div key={name}>
+          <motion.div key={name} variants={item}>
             <label className="mb-1.5 block text-sm font-medium text-gray-700">{label}</label>
-            <input {...register(name)} type={type} placeholder={placeholder}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15" />
+            <input {...register(name)} type={type} placeholder={placeholder} className={inputCls} />
             {errors[name] && <p className="mt-1 text-xs text-red-500">{errors[name]!.message}</p>}
-          </div>
+          </motion.div>
         ))}
 
-        {errors.root && (
-          <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-sm text-red-600">
-            {errors.root.message}
-          </div>
-        )}
+        <AnimatePresence>
+          {errors.root && (
+            <motion.div {...errorReveal} exit={{ opacity: 0, y: -4 }}
+              className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-sm text-red-600">
+              {errors.root.message}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        <button type="submit" disabled={isSubmitting}
-          className="w-full rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-gray-800 disabled:opacity-60">
+        <motion.button variants={item} type="submit" disabled={isSubmitting}
+          whileHover={{ scale: isSubmitting ? 1 : 1.01 }} whileTap={{ scale: isSubmitting ? 1 : 0.98 }}
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-gray-800 active:bg-black disabled:opacity-60">
+          {isSubmitting && (
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+          )}
           {isSubmitting ? "Creating account…" : "Create account"}
-        </button>
+        </motion.button>
       </form>
 
-      <p className="mt-5 text-center text-sm text-gray-500">
+      <motion.p variants={item} className="mt-5 text-center text-sm text-gray-500">
         Already have an account?{" "}
         <Link href="/sign-in" className="font-medium text-blue-600 hover:text-blue-700">Sign in</Link>
-      </p>
-    </div>
+      </motion.p>
+    </motion.div>
   );
 }

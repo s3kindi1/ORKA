@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { motion, AnimatePresence } from "framer-motion";
 import { signIn, setToken, OrkaError } from "@/lib/api";
 import { Zap, ShieldCheck } from "lucide-react";
+import { container, item, errorReveal } from "@/components/auth/anim";
 
 const schema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -15,6 +17,9 @@ const schema = z.object({
   mfa_code: z.string().optional(),
 });
 type Fields = z.infer<typeof schema>;
+
+const inputCls =
+  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 transition-shadow focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15";
 
 export default function SignInPage() {
   const router = useRouter();
@@ -45,59 +50,73 @@ export default function SignInPage() {
   }
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-8">
-      {/* Logo */}
-      <div className="mb-7 text-center">
-        <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-gray-900">
+    <motion.div variants={container} initial="hidden" animate="show">
+      {/* Logo (compact — full brand lives in the side panel on desktop) */}
+      <motion.div variants={item} className="mb-7 text-center lg:text-left">
+        <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-gray-900 lg:hidden">
           <Zap size={18} className="text-white" />
-        </div>
-        <h1 className="mt-3 text-xl font-semibold text-gray-900">Welcome back</h1>
+        </span>
+        <h1 className="mt-3 text-2xl font-semibold tracking-tight text-gray-900 lg:mt-0">Welcome back</h1>
         <p className="mt-1 text-sm text-gray-500">Sign in to your ORKA workspace</p>
-      </div>
+      </motion.div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <div>
+        <motion.div variants={item}>
           <label className="mb-1.5 block text-sm font-medium text-gray-700">Email</label>
-          <input {...register("email")} type="email" autoComplete="email" placeholder="you@company.com"
-            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15" />
+          <input {...register("email")} type="email" autoComplete="email" placeholder="you@company.com" className={inputCls} />
           {errors.email && <p className="mt-1 text-xs text-red-500">{errors.email.message}</p>}
-        </div>
+        </motion.div>
 
-        <div>
+        <motion.div variants={item}>
           <label className="mb-1.5 block text-sm font-medium text-gray-700">Password</label>
-          <input {...register("password")} type="password" autoComplete="current-password" placeholder="••••••••"
-            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15" />
+          <input {...register("password")} type="password" autoComplete="current-password" placeholder="••••••••" className={inputCls} />
           {errors.password && <p className="mt-1 text-xs text-red-500">{errors.password.message}</p>}
-        </div>
+        </motion.div>
 
-        {mfaRequired && (
-          <div>
-            <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700">
-              <ShieldCheck size={13} className="text-blue-500" /> Authenticator code
-            </label>
-            <input {...register("mfa_code")} inputMode="numeric" autoComplete="one-time-code" autoFocus
-              placeholder="123456" maxLength={8}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm tracking-widest text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15" />
-            <p className="mt-1 text-xs text-gray-400">Enter the 6-digit code from your authenticator app.</p>
-          </div>
-        )}
+        {/* MFA field slides in when required */}
+        <AnimatePresence>
+          {mfaRequired && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden"
+            >
+              <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700">
+                <ShieldCheck size={13} className="text-blue-500" /> Authenticator code
+              </label>
+              <input {...register("mfa_code")} inputMode="numeric" autoComplete="one-time-code" autoFocus
+                placeholder="123456" maxLength={8}
+                className={`${inputCls} tracking-widest`} />
+              <p className="mt-1 text-xs text-gray-400">Enter the 6-digit code from your authenticator app.</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {errors.root && (
-          <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-sm text-red-600">
-            {errors.root.message}
-          </div>
-        )}
+        <AnimatePresence>
+          {errors.root && (
+            <motion.div {...errorReveal} exit={{ opacity: 0, y: -4 }}
+              className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-sm text-red-600">
+              {errors.root.message}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        <button type="submit" disabled={isSubmitting}
-          className="w-full rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-gray-800 active:bg-black disabled:opacity-60">
+        <motion.button variants={item} type="submit" disabled={isSubmitting}
+          whileHover={{ scale: isSubmitting ? 1 : 1.01 }} whileTap={{ scale: isSubmitting ? 1 : 0.98 }}
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-gray-800 active:bg-black disabled:opacity-60">
+          {isSubmitting && (
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+          )}
           {isSubmitting ? "Signing in…" : "Sign in"}
-        </button>
+        </motion.button>
       </form>
 
-      <p className="mt-5 text-center text-sm text-gray-500">
+      <motion.p variants={item} className="mt-5 text-center text-sm text-gray-500">
         No account?{" "}
         <Link href="/sign-up" className="font-medium text-blue-600 hover:text-blue-700">Create one</Link>
-      </p>
-    </div>
+      </motion.p>
+    </motion.div>
   );
 }
